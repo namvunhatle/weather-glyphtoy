@@ -4,12 +4,9 @@ import com.weatherglyph.toy.core.HOUR_MS
 import com.weatherglyph.toy.core.MINUTE_MS
 import com.weatherglyph.toy.core.Problem
 import com.weatherglyph.toy.core.Reading
-import java.text.DateFormat
-import java.util.Date
-import java.util.TimeZone
 
 /** What the screens decide, without Android, so that it can be tested on the JVM. */
-enum class Screen { WELCOME, LOCATION, TURN_ON, HOME, SETTINGS, TEST_TOOLS }
+enum class Screen { WELCOME, LOCATION, TURN_ON, HOME, TEST_TOOLS }
 
 /** The first run starts at Welcome; after that the app opens Home. The last entry is on screen. */
 fun startStack(onboarded: Boolean) = listOf(if (onboarded) Screen.HOME else Screen.WELCOME)
@@ -80,10 +77,10 @@ fun cause(
 enum class HomeKind {
     FRESH,
 
-    /** Older than 2 hours: the red dot, the note and no forecast. */
+    /** Older than 2 hours: the matrix dims and the line says why. */
     STALE,
 
-    /** Nothing to show yet and something went wrong: the note, without the red dot. */
+    /** Nothing to show yet and something went wrong. */
     EMPTY_PROBLEM,
 
     EMPTY,
@@ -118,10 +115,3 @@ fun ageOf(millis: Long): Age = when {
     millis < 48 * HOUR_MS -> Age.Hours((millis / HOUR_MS).toInt())
     else -> Age.Days((millis / (24 * HOUR_MS)).toInt())
 }
-
-/** [time] on the clocks of the place itself. [format] has the phone's choice of 12 or 24 hours. */
-fun Reading.timeOf(time: Long, format: DateFormat): String =
-    format.apply { timeZone = TimeZone.getTimeZone(zone) }.format(Date(time))
-
-/** The same next three hours as [Reading.weather], with their times. */
-fun Reading.nextHours(now: Long) = hours.filter { it.start > now && it.start <= now + 3 * HOUR_MS }.take(3)

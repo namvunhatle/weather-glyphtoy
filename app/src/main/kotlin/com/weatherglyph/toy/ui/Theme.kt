@@ -11,6 +11,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.LineHeightStyle
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.weatherglyph.toy.R
@@ -48,9 +49,17 @@ internal object Type {
     )
     val body = style(16, 24)
     val medium = body.copy(fontWeight = FontWeight.Medium)
-    val bold = body.copy(fontWeight = FontWeight.SemiBold)
     val small = style(14, 20).copy(color = Palette.muted)
-    val smallButton = style(14, 20).copy(fontWeight = FontWeight.SemiBold)
+}
+
+/** The only steps used for padding and gaps. */
+internal object Space {
+    val xs = 4.dp
+    val s = 8.dp
+    val m = 16.dp
+    val l = 24.dp
+    val xl = 32.dp
+    val xxl = 48.dp
 }
 
 /** Always dark, as designed. Material parts are only used by the test tools. */
@@ -71,7 +80,7 @@ fun AppTheme(content: @Composable () -> Unit) = MaterialTheme(
         // No colour, so that Material buttons can set their own.
         bodyLarge = Type.body.copy(color = Color.Unspecified),
         bodyMedium = Type.small.copy(color = Color.Unspecified),
-        labelLarge = Type.smallButton.copy(color = Color.Unspecified),
+        labelLarge = Type.small.copy(color = Color.Unspecified, fontWeight = FontWeight.Medium),
     ),
     content = content,
 )

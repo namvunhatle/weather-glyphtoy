@@ -18,17 +18,10 @@ data class DebugChoice(
     val old: Boolean = false,
     val maxLed: Int = Renderer.MAX_LED,
     val brightnessTest: Boolean = false,
-    /** Settings: animate when selected, and dim a live reading that is old. */
-    val animate: Boolean = true,
-    val dimOld: Boolean = true,
 ) {
     /** What the toy shows at [now], given the last live [reading]. */
     fun weather(reading: Reading?, now: Long): Weather? =
-        if (live) {
-            reading?.weather(now, unit)?.let { if (dimOld) it else it.copy(old = false) }
-        } else {
-            condition?.let { sampleWeather(it, temp, old) }
-        }
+        if (live) reading?.weather(now, unit) else condition?.let { sampleWeather(it, temp, old) }
 }
 
 class ToyStore(context: Context) {
@@ -36,17 +29,18 @@ class ToyStore(context: Context) {
 
     fun load(): DebugChoice {
         val default = DebugChoice()
+        val unit = TempUnit.entries.firstOrNull { it.name == prefs.getString("unit", null) } ?: default.unit
+        // Everything else belongs to the test tools, which release builds do not have.
+        if (!BuildConfig.DEBUG) return default.copy(unit = unit)
         val name = prefs.getString("condition", default.condition?.name).orEmpty()
         return DebugChoice(
             live = prefs.getBoolean("live", default.live),
-            unit = TempUnit.entries.firstOrNull { it.name == prefs.getString("unit", null) } ?: default.unit,
+            unit = unit,
             condition = Condition.entries.firstOrNull { it.name == name },
             temp = prefs.getInt("temp", default.temp),
             old = prefs.getBoolean("old", default.old),
             maxLed = prefs.getInt("maxLed", default.maxLed).takeIf { it in Renderer.MAX_LED_CHOICES } ?: default.maxLed,
             brightnessTest = prefs.getBoolean("brightnessTest", default.brightnessTest),
-            animate = prefs.getBoolean("animate", default.animate),
-            dimOld = prefs.getBoolean("dimOld", default.dimOld),
         )
     }
 
@@ -59,8 +53,6 @@ class ToyStore(context: Context) {
             .putBoolean("old", choice.old)
             .putInt("maxLed", choice.maxLed)
             .putBoolean("brightnessTest", choice.brightnessTest)
-            .putBoolean("animate", choice.animate)
-            .putBoolean("dimOld", choice.dimOld)
             .apply()
     }
 

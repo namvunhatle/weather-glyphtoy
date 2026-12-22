@@ -1,6 +1,7 @@
 package com.weatherglyph.toy.ui
 
 import com.weatherglyph.toy.City
+import com.weatherglyph.toy.DebugChoice
 import com.weatherglyph.toy.core.Problem
 import com.weatherglyph.toy.core.Reading
 import com.weatherglyph.toy.core.TempUnit
@@ -12,8 +13,8 @@ data class AppState(
     val problem: Problem? = null,
     val city: City? = null,
     val unit: TempUnit = TempUnit.CELSIUS,
-    val animateToy: Boolean = true,
-    val dimOld: Boolean = true,
+    /** Set in the test tools when the toy shows sample weather instead of the reading. */
+    val sample: DebugChoice? = null,
     val approximateAllowed: Boolean = false,
     val alwaysAllowed: Boolean = false,
     val askedApproximate: Boolean = false,
@@ -31,9 +32,14 @@ data class AppState(
 
 /** What the screens can ask for. The defaults do nothing, for rendering them in tests. */
 class Actions(
-    val setUp: () -> Unit = {},
+    /** "Follow me" and "Choose a city" on the first screen. */
+    val followMe: () -> Unit = {},
+    val chooseCity: () -> Unit = {},
     val allowLocation: () -> Unit = {},
+    /** Asks Android the second question, after the Location screen has explained it. */
     val allowAlways: () -> Unit = {},
+    /** The same from Home: to the explanation, or to the settings if it was asked before. */
+    val fixAlways: () -> Unit = {},
     /** "Follow me" is settled; go on. */
     val follow: () -> Unit = {},
     val pickCity: (City) -> Unit = {},
@@ -41,12 +47,10 @@ class Actions(
     val openLocationSettings: () -> Unit = {},
     val openBatterySettings: () -> Unit = {},
     val openToys: () -> Unit = {},
-    val finish: () -> Unit = {},
-    val openSettings: () -> Unit = {},
+    val done: () -> Unit = {},
+    val openTurnOn: () -> Unit = {},
     val openLocation: () -> Unit = {},
     val openTestTools: (() -> Unit)? = null,
     val setUnit: (TempUnit) -> Unit = {},
-    val setAnimate: (Boolean) -> Unit = {},
-    val setDim: (Boolean) -> Unit = {},
     val updateNow: () -> Unit = {},
 )

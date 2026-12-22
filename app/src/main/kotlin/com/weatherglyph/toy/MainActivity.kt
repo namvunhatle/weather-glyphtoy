@@ -21,6 +21,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -39,8 +40,8 @@ import com.weatherglyph.toy.ui.AppState
 import com.weatherglyph.toy.ui.AppTheme
 import com.weatherglyph.toy.ui.HomeScreen
 import com.weatherglyph.toy.ui.LocationForm
+import com.weatherglyph.toy.ui.LocalArt
 import com.weatherglyph.toy.ui.LocationScreen
-import com.weatherglyph.toy.ui.SettingsScreen
 import com.weatherglyph.toy.ui.TurnOnScreen
 import com.weatherglyph.toy.ui.WelcomeScreen
 import kotlinx.coroutines.Dispatchers
@@ -51,6 +52,7 @@ class MainActivity : ComponentActivity() {
     private val store by lazy { ToyStore(this) }
     private val live by lazy { LiveWeather.get(this) }
     private val search by lazy { CitySearch { live.connected } }
+    private val art by lazy { ArtStore(assets) }
     private var state by mutableStateOf(AppState(now = 0))
     private var stack by mutableStateOf(listOf(Screen.WELCOME))
 
@@ -61,6 +63,12 @@ class MainActivity : ComponentActivity() {
     // What Android said before the question on screen, to tell a refusal for good from a closed dialog.
     private var rationaleBefore = false
 
+    // A button has sent the user to Android's settings to put something right.
+    private var fixing = false
+
+    // The Location screen opens on "One city", from "Choose a city".
+    private var wantCity = false
+
     private val askApproximate = registerForActivityResult(ActivityResultContracts.RequestPermission()) { allowed ->
         // Allowed: a later reset of the permission starts afresh.
         live.store.askedApproximate = !allowed
@@ -69,9 +77,9 @@ class MainActivity : ComponentActivity() {
         if (allowed) {
             // A saved city stays until "Done" or "Continue".
             if (live.store.city == null) commitFollow()
-            // Android only takes the second question once the first is answered with yes.
-            if (!granted(ACCESS_BACKGROUND_LOCATION)) askAlways.launch(ACCESS_BACKGROUND_LOCATION)
         }
+        // The first screen only asks. What comes of it, and the second question, is on the Location screen.
+        if (stack.last() == Screen.WELCOME) afterAllowing(allowed)
         read()
     }
     private val askAlways = registerForActivityResult(ActivityResultContracts.RequestPermission()) { allowed ->
@@ -85,17 +93,19 @@ class MainActivity : ComponentActivity() {
         val bars = SystemBarStyle.dark(Color.TRANSPARENT)
         enableEdgeToEdge(bars, bars)
         rationaleBefore = savedInstanceState?.getBoolean(RATIONALE) ?: false
+        fixing = savedInstanceState?.getBoolean(FIXING) ?: false
         stack = savedInstanceState?.getStringArrayList(STACK)?.map(Screen::valueOf)
             ?: startStack(live.store.onboarded)
         read()
         if (live.store.onboarded && store.load().live) startLive()
-        setContent { AppTheme { App() } }
+        setContent { AppTheme { CompositionLocalProvider(LocalArt provides { art[it] }) { App() } } }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putStringArrayList(STACK, ArrayList(stack.map { it.name }))
         outState.putBoolean(RATIONALE, rationaleBefore)
+        outState.putBoolean(FIXING, fixing)
     }
 
     override fun onStart() {
@@ -115,7 +125,9 @@ class MainActivity : ComponentActivity() {
             Problem.ONLY_WHILE_OPEN -> granted(ACCESS_BACKGROUND_LOCATION)
             else -> false
         }
-        if (permissionArrived) {
+        val fixed = fixing && live.store.onboarded
+        fixing = false
+        if (permissionArrived || fixed) {
             if (!live.updating) updateNow()
         } else if (live.store.onboarded && store.load().live) {
             live.refreshIfDue()
@@ -132,7 +144,7 @@ class MainActivity : ComponentActivity() {
     @Composable
     private fun App() {
         val lifecycle = LocalLifecycleOwner.current.lifecycle
-        // Ages and the next hours move on while the app is open.
+        // Ages move on while the app is open.
         LaunchedEffect(lifecycle) {
             lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
                 while (true) {
@@ -153,7 +165,6 @@ class MainActivity : ComponentActivity() {
                     Screen.LOCATION -> Location()
                     Screen.TURN_ON -> TurnOnScreen(state, actions)
                     Screen.HOME -> HomeScreen(state, actions)
-                    Screen.SETTINGS -> SettingsScreen(state, actions)
                     Screen.TEST_TOOLS -> TestToolsScreen(state, store, ::onLiveChanged, actions)
                 }
             }
@@ -174,7 +185,7 @@ class MainActivity : ComponentActivity() {
                     )
                 },
             ),
-        ) { mutableStateOf(LocationForm(oneCity = live.store.city != null, picked = live.store.city)) }
+        ) { mutableStateOf(LocationForm(oneCity = wantCity || live.store.city != null, picked = live.store.city)) }
         var attempt by rememberSaveable { mutableIntStateOf(0) }
         val query = form.query.trim()
         LaunchedEffect(query, attempt) {
@@ -192,14 +203,29 @@ class MainActivity : ComponentActivity() {
 
     private val actions by lazy {
         Actions(
-            setUp = { go(Screen.LOCATION) },
-            allowLocation = {
-                rationaleBefore = rationale()
-                askApproximate.launch(ACCESS_COARSE_LOCATION)
+            followMe = {
+                wantCity = false
+                if (granted(ACCESS_COARSE_LOCATION)) {
+                    commitFollow()
+                    afterAllowing(true)
+                } else {
+                    askForLocation()
+                }
             },
-            allowAlways = {
-                // Asked before: Android may stay silent, so go where it can be changed.
-                if (live.store.askedAlways) openAppSettings() else askAlways.launch(ACCESS_BACKGROUND_LOCATION)
+            chooseCity = {
+                wantCity = true
+                go(Screen.LOCATION)
+            },
+            allowLocation = ::askForLocation,
+            allowAlways = ::askForAlways,
+            fixAlways = {
+                // Not asked yet: the Location screen explains the question first.
+                if (live.store.askedAlways) {
+                    fix(::openAppSettings)
+                } else {
+                    wantCity = false
+                    go(Screen.LOCATION)
+                }
             },
             follow = {
                 commitFollow()
@@ -211,11 +237,13 @@ class MainActivity : ComponentActivity() {
                 updateNow()
                 leaveLocation()
             },
-            openAppSettings = ::openAppSettings,
-            openLocationSettings = { open(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS), R.string.no_settings) },
+            openAppSettings = { fix(::openAppSettings) },
+            openLocationSettings = {
+                fix { open(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS), R.string.no_settings) }
+            },
             // The list of apps, not the direct question: that needs one more permission, which Google Play restricts.
             openBatterySettings = {
-                open(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS), R.string.no_settings)
+                fix { open(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS), R.string.no_settings) }
             },
             openToys = {
                 val manager = ComponentName(
@@ -223,20 +251,43 @@ class MainActivity : ComponentActivity() {
                 )
                 open(Intent().setComponent(manager), R.string.no_toys_manager)
             },
-            finish = {
-                live.store.onboarded = true
-                stack = listOf(Screen.HOME)
-                startLive()
-                live.refreshIfDue()
+            done = {
+                if (live.store.onboarded) {
+                    back()
+                } else {
+                    live.store.onboarded = true
+                    stack = listOf(Screen.HOME)
+                    startLive()
+                    live.refreshIfDue()
+                }
             },
-            openSettings = { go(Screen.SETTINGS) },
-            openLocation = { go(Screen.LOCATION) },
+            openTurnOn = { go(Screen.TURN_ON) },
+            openLocation = {
+                wantCity = false
+                go(Screen.LOCATION)
+            },
             openTestTools = if (BuildConfig.DEBUG) ({ go(Screen.TEST_TOOLS) }) else null,
             setUnit = { save(store.load().copy(unit = it)) },
-            setAnimate = { save(store.load().copy(animate = it)) },
-            setDim = { save(store.load().copy(dimOld = it)) },
             updateNow = ::updateNow,
         )
+    }
+
+    private fun askForLocation() {
+        rationaleBefore = rationale()
+        askApproximate.launch(ACCESS_COARSE_LOCATION)
+    }
+
+    private fun askForAlways() {
+        // Asked before: Android may stay silent, so go where it can be changed.
+        if (live.store.askedAlways) openAppSettings() else askAlways.launch(ACCESS_BACKGROUND_LOCATION)
+    }
+
+    private fun afterAllowing(allowed: Boolean) =
+        go(if (allowed && granted(ACCESS_BACKGROUND_LOCATION)) Screen.TURN_ON else Screen.LOCATION)
+
+    private fun fix(openSettings: () -> Unit) {
+        fixing = true
+        openSettings()
     }
 
     private fun go(screen: Screen) {
@@ -247,7 +298,7 @@ class MainActivity : ComponentActivity() {
         if (stack.size > 1) stack = stack.dropLast(1)
     }
 
-    /** The first run goes on to the next step; from Settings it goes back there. */
+    /** The first run goes on to the next step; from Home it goes back there. */
     private fun leaveLocation() = if (live.store.onboarded) back() else go(Screen.TURN_ON)
 
     private fun commitFollow() {
@@ -292,8 +343,7 @@ class MainActivity : ComponentActivity() {
             problem = live.store.attempts.problem,
             city = live.store.city,
             unit = choice.unit,
-            animateToy = choice.animate,
-            dimOld = choice.dimOld,
+            sample = choice.takeIf { !it.live },
             approximateAllowed = granted(ACCESS_COARSE_LOCATION),
             alwaysAllowed = granted(ACCESS_BACKGROUND_LOCATION),
             askedApproximate = live.store.askedApproximate,
@@ -322,5 +372,6 @@ class MainActivity : ComponentActivity() {
     private companion object {
         const val STACK = "stack"
         const val RATIONALE = "rationaleBefore"
+        const val FIXING = "fixing"
     }
 }

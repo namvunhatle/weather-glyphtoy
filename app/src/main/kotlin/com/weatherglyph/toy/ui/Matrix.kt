@@ -1,104 +1,121 @@
 package com.weatherglyph.toy.ui
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.boundsInWindow
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.lifecycle.repeatOnLifecycle
+import androidx.lifecycle.compose.LifecycleStartEffect
+import com.weatherglyph.toy.core.Art
 import com.weatherglyph.toy.core.Condition
-import com.weatherglyph.toy.core.Forecast
 import com.weatherglyph.toy.core.Renderer
+import com.weatherglyph.toy.core.Scheduler
+import com.weatherglyph.toy.core.ToyController
 import com.weatherglyph.toy.core.View
 import com.weatherglyph.toy.core.Weather
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
-private const val FRAME_MS = 66L
+/** The toy's pictures. None, unless the app provides them from its ArtStore. */
+val LocalArt = staticCompositionLocalOf<(Condition) -> Art?> { { null } }
 
 /**
- * The matrix as paint() in the design draws it, from [Renderer]. It only moves while [animate] is
- * true, the app is in front and the picture is on screen. A null [description] is decoration.
+ * The LED values the toy would send now, made by the toy's own [ToyController]: the same intro once when the
+ * screen opens or comes back, then the same still frame.
  */
+@Composable
+internal fun toyFrame(weather: Weather?, view: View, motion: Boolean): IntArray {
+    val art = LocalArt.current
+    val scope = rememberCoroutineScope()
+    val latest by rememberUpdatedState(weather)
+    val moves by rememberUpdatedState(motion)
+    var frame by remember { mutableStateOf(IntArray(Renderer.SIZE * Renderer.SIZE)) }
+    val toy = remember {
+        val scheduler = object : Scheduler {
+            // Counts the waits, so that it runs on the same clock as they do.
+            private var time = 0L
+            private var job: Job? = null
+            override fun now() = time
+            override fun post(delayMs: Long, action: () -> Unit) {
+                job = scope.launch {
+                    delay(delayMs)
+                    time += delayMs
+                    action()
+                }
+            }
+            override fun cancel() {
+                job?.cancel()
+            }
+        }
+        ToyController(scheduler, { latest }, { moves }, { frame = it }, art = art)
+    }
+    // Like a long press on the toy.
+    fun show() {
+        while (toy.view != view) toy.nextView()
+    }
+    LifecycleStartEffect(toy) {
+        toy.start()
+        show()
+        onStopOrDispose { toy.stop() }
+    }
+    LaunchedEffect(view) { show() }
+    LaunchedEffect(weather) { toy.dataChanged() }
+    return frame
+}
+
+/** The matrix as paint() in the design draws it. With [onClick] it is a button, named by [clickLabel]. */
 @Composable
 internal fun Matrix(
     weather: Weather?,
-    description: String?,
+    description: String,
+    motion: Boolean,
     modifier: Modifier = Modifier,
     view: View = View.NOW,
-    animate: Boolean = false,
+    clickLabel: String? = null,
+    onClick: (() -> Unit)? = null,
 ) {
-    var seconds by remember { mutableDoubleStateOf(0.0) }
-    var onScreen by remember { mutableStateOf(true) }
-    val lifecycle = LocalLifecycleOwner.current.lifecycle
-    val moving = animate && onScreen
-    LaunchedEffect(moving, lifecycle) {
-        if (!moving) {
-            seconds = 0.0
-            return@LaunchedEffect
-        }
-        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-            while (true) {
-                delay(FRAME_MS)
-                seconds += FRAME_MS / 1000.0
-            }
-        }
+    val frame = toyFrame(weather, view, motion)
+    val click = if (onClick == null) {
+        Modifier
+    } else {
+        Modifier.clip(CircleShape).clickable(onClickLabel = clickLabel, onClick = onClick)
     }
     Canvas(
-        modifier
-            .aspectRatio(1f)
-            .onGloballyPositioned { onScreen = !it.boundsInWindow().isEmpty }
-            .semantics {
-                if (description != null) {
-                    contentDescription = description
-                    role = Role.Image
-                }
-            },
+        modifier.aspectRatio(1f).then(click).semantics {
+            contentDescription = description
+            role = if (onClick == null) Role.Image else Role.Button
+        },
     ) {
-        val frame = Renderer.frame(weather, view, Renderer.STILL_TIME + seconds)
         val pad = size.width * 0.05f
         val unit = (size.width - 2 * pad) / Renderer.SIZE
         drawCircle(Color.Black)
         for (y in 0 until Renderer.SIZE) for (x in 0 until Renderer.SIZE) {
             if (!Renderer.inCircle(x, y)) continue
-            val value = frame[y * Renderer.SIZE + x]
+            val value = frame[y * Renderer.SIZE + x].toFloat() / Renderer.MAX_LED
             val level = (30 + value * 222).roundToInt()
             drawCircle(
                 Color(level, level, level - if (value > 0) 4 else 0),
                 radius = unit * 0.4f,
                 center = Offset(pad + (x + 0.5f) * unit, pad + (y + 0.5f) * unit),
             )
-        }
-    }
-}
-
-/** The 5×5 icon of [condition], read back from the first row of the renderer's "next hours" frame. */
-@Composable
-internal fun MiniIcon(condition: Condition, modifier: Modifier = Modifier) {
-    val frame = remember(condition) {
-        Renderer.frame(Weather(condition, 0, listOf(Forecast(condition, 0)), 0, 0), View.NEXT)
-    }
-    Canvas(modifier.aspectRatio(1f)) {
-        val unit = size.width / 5
-        for (y in 0 until 5) for (x in 0 until 5) {
-            if (frame[(3 + y) * Renderer.SIZE + 5 + x] > 0) {
-                drawCircle(Palette.foreground, unit * 0.4f, Offset((x + 0.5f) * unit, (y + 0.5f) * unit))
-            }
         }
     }
 }

@@ -1,6 +1,7 @@
 package com.weatherglyph.toy
 
 import android.text.format.DateUtils
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -17,12 +18,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.onLongClick
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.weatherglyph.toy.core.Condition
 import com.weatherglyph.toy.core.Problem
@@ -120,24 +125,6 @@ private fun SwitchRow(label: Int, checked: Boolean, onChange: (Boolean) -> Unit)
     }
 }
 
-internal fun label(condition: Condition?) = when (condition) {
-    Condition.CLEAR -> R.string.clear
-    Condition.NIGHT -> R.string.night
-    Condition.PARTLY -> R.string.partly
-    Condition.PARTLY_NIGHT -> R.string.partly_night
-    Condition.CLOUDY -> R.string.cloudy
-    Condition.OVERCAST -> R.string.overcast
-    Condition.RAIN -> R.string.rain
-    Condition.STORM -> R.string.storm
-    Condition.SNOW -> R.string.snow
-    Condition.FOG -> R.string.fog
-    Condition.SLEET -> R.string.sleet
-    Condition.WINDY -> R.string.windy
-    Condition.HOT -> R.string.hot
-    Condition.COLD -> R.string.cold
-    null -> R.string.no_reading
-}
-
 private fun describe(problem: Problem?) = when (problem) {
     null -> R.string.problem_none
     Problem.NO_PERMISSION -> R.string.cause_location_off
@@ -145,4 +132,19 @@ private fun describe(problem: Problem?) = when (problem) {
     Problem.NO_LOCATION, Problem.OLD_PLACE -> R.string.cause_no_place
     Problem.OFFLINE -> R.string.cause_offline
     Problem.BAD_ANSWER -> R.string.cause_bad_answer
+}
+
+/** A long press on [open]'s owner opens the test tools. */
+@Composable
+internal fun Modifier.testToolsPress(open: (() -> Unit)?): Modifier {
+    if (open == null) return this
+    val latest by rememberUpdatedState(open)
+    val name = stringResource(R.string.test_tools)
+    return pointerInput(Unit) { detectTapGestures(onLongPress = { latest() }) }
+        .semantics(mergeDescendants = true) {
+            onLongClick(name) {
+                latest()
+                true
+            }
+        }
 }

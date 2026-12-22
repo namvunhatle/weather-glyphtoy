@@ -1,172 +1,159 @@
 package com.weatherglyph.toy.ui
 
-import android.text.format.DateFormat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.InlineTextContent
+import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.Placeholder
+import androidx.compose.ui.text.PlaceholderVerticalAlign
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.weatherglyph.toy.Age
 import com.weatherglyph.toy.Cause
 import com.weatherglyph.toy.HomeKind
 import com.weatherglyph.toy.R
 import com.weatherglyph.toy.ageOf
 import com.weatherglyph.toy.cause
-import com.weatherglyph.toy.core.Condition
 import com.weatherglyph.toy.core.TempUnit
 import com.weatherglyph.toy.core.View
 import com.weatherglyph.toy.core.Weather
 import com.weatherglyph.toy.homeKind
 import com.weatherglyph.toy.label
 import com.weatherglyph.toy.leftBehind
-import com.weatherglyph.toy.nextHours
-import com.weatherglyph.toy.timeOf
+import com.weatherglyph.toy.testToolsPress
 
-/** Home, and "when updates stop". */
+/** The one main screen: what the toy shows, how fresh it is, and the few things to choose. */
 @Composable
-fun HomeScreen(state: AppState, actions: Actions) = Page(top = headerTop()) {
+fun HomeScreen(state: AppState, actions: Actions) = Page(top = MatrixTop) {
     val kind = homeKind(state.reading, state.now, state.problem)
-    val weather = state.reading?.weather(state.now, state.unit)
-        ?.let { if (state.dimOld) it else it.copy(old = false) }
+    val sample = state.sample
+    val weather = if (sample != null) {
+        sample.weather(state.reading, state.now)
+    } else {
+        state.reading?.weather(state.now, state.unit)
+    }
+    val problem = when {
+        kind == HomeKind.STALE || kind == HomeKind.EMPTY_PROBLEM -> cause(
+            state.city == null, state.approximateAllowed, state.alwaysAllowed, state.connected, state.problem,
+            state.restricted, state.batteryUnrestricted, hasReading = state.reading != null,
+        )
+        leftBehind(state.reading, state.city == null, state.alwaysAllowed) -> Cause.ALWAYS_MISSING
+        else -> null
+    }
+    // Tapping the matrix is the long press on the toy.
+    var view by rememberSaveable { mutableStateOf(View.NOW) }
+    val next = View.entries[(view.ordinal + 1) % View.entries.size]
 
-    Header(state.city?.name ?: stringResource(R.string.your_area)) {
-        TextButton(stringResource(R.string.settings), actions.openSettings, it)
-    }
-    Row(Modifier.semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically) {
-        if (kind == HomeKind.STALE) {
-            Box(Modifier.padding(end = 8.dp).size(8.dp).background(Palette.red, CircleShape))
-        }
-        Text(updated(state, kind), style = Type.small)
-    }
-    val condition = weather?.let { stringResource(label(it.condition)) }
     Matrix(
         weather,
-        when {
-            weather == null -> stringResource(R.string.matrix_none)
-            kind == HomeKind.STALE -> stringResource(R.string.matrix_old, condition!!, weather.temp)
-            else -> stringResource(R.string.matrix_now, condition!!, weather.temp)
-        },
-        Modifier.padding(top = 16.dp).fillMaxWidth(0.76f).align(Alignment.CenterHorizontally),
-        animate = state.motion && kind != HomeKind.STALE,
+        description(weather, view),
+        state.motion,
+        Modifier.fillMaxWidth(0.82f).align(Alignment.CenterHorizontally),
+        view,
+        clickLabel = stringResource(R.string.show_view, stringResource(name(next))),
+        onClick = { view = next },
     )
-    when (kind) {
-        HomeKind.STALE, HomeKind.EMPTY_PROBLEM -> {
-            val cause = cause(
-                state.city == null, state.approximateAllowed, state.alwaysAllowed, state.connected, state.problem,
-                state.restricted, state.batteryUnrestricted, hasReading = state.reading != null,
-            )
-            CauseNote(state, kind, cause)
-            FixButtons(state, cause, actions)
+    val line = Modifier.fillMaxWidth().padding(top = Space.l).semantics { liveRegion = LiveRegionMode.Polite }
+    when {
+        view != View.NOW -> Text(stringResource(name(view)), line, style = Type.small, textAlign = TextAlign.Center)
+        problem != null -> ProblemLine(problemText(state, kind, problem), line)
+        else -> Text(updated(state), line, style = Type.small, textAlign = TextAlign.Center)
+    }
+    if (problem != null) {
+        Gap(Space.l)
+        Fix(state, problem, actions)
+    } else if (kind == HomeKind.EMPTY && !state.updating) {
+        // A first update that was cut off leaves no problem behind, only nothing.
+        Gap(Space.l)
+        Ghost(stringResource(R.string.update_now), actions.updateNow)
+    }
+    End {
+        Line(
+            stringResource(R.string.location),
+            modifier = Modifier.clickable(role = Role.Button, onClick = actions.openLocation),
+            first = true,
+        ) {
+            Value(state.city?.name ?: stringResource(R.string.current))
         }
-        HomeKind.FRESH, HomeKind.EMPTY -> {
-            val leftBehind = leftBehind(state.reading, state.city == null, state.alwaysAllowed)
-            if (leftBehind) CauseNote(state, kind, Cause.ALWAYS_MISSING)
-            if (weather != null) Hours(state, weather)
-            Views(weather)
-            if (leftBehind) FixButtons(state, Cause.ALWAYS_MISSING, actions)
-            // A first update that was cut off leaves no problem behind, only nothing.
-            if (kind == HomeKind.EMPTY && !state.updating) {
-                End { Ghost(stringResource(R.string.update_now), actions.updateNow) }
-            }
+        Line(stringResource(R.string.temperature_unit), padding = Space.xs) { Units(state.unit, actions.setUnit) }
+        Line(
+            stringResource(R.string.glyph_matrix),
+            modifier = Modifier.clickable(role = Role.Button, onClick = actions.openTurnOn),
+        ) {
+            Value(stringResource(R.string.set_up))
         }
+        Credit(actions.openTestTools)
+    }
+}
+
+private fun name(view: View) = when (view) {
+    View.NOW -> R.string.view_now
+    View.NEXT -> R.string.view_next
+    View.HILO -> R.string.view_hilo
+}
+
+@Composable
+private fun description(weather: Weather?, view: View): String {
+    if (weather == null) return stringResource(R.string.never_updated)
+    val high = weather.high
+    val low = weather.low
+    return when {
+        view == View.NOW -> stringResource(
+            if (weather.old) R.string.matrix_old else R.string.matrix_now,
+            stringResource(label(weather.condition)), weather.temp,
+        )
+        view == View.NEXT && weather.next.isNotEmpty() -> stringResource(R.string.matrix_next)
+        view == View.HILO && high != null && low != null -> stringResource(R.string.matrix_hilo, high, low)
+        else -> stringResource(R.string.never_updated)
     }
 }
 
 @Composable
-private fun updated(state: AppState, kind: HomeKind): String {
+private fun updated(state: AppState): String {
     val reading = state.reading
         ?: return stringResource(if (state.updating) R.string.updating else R.string.never_updated)
-    val stale = kind == HomeKind.STALE
     return when (val age = ageOf(reading.age(state.now))) {
         Age.JustNow -> stringResource(R.string.updated_now)
         is Age.Minutes -> stringResource(R.string.updated_minutes, age.count)
-        is Age.Hours -> stringResource(if (stale) R.string.last_updated_hours else R.string.updated_hours, age.count)
-        is Age.Days -> stringResource(R.string.last_updated_days, age.count)
-        Age.Unknown -> stringResource(R.string.last_updated_unknown)
+        is Age.Hours -> stringResource(R.string.updated_hours, age.count)
+        is Age.Days -> stringResource(R.string.updated_days, age.count)
+        Age.Unknown -> stringResource(R.string.updated_unknown)
     }
 }
 
-/** Now and the next three hours. Two to a row with large text, so that no time is cut. */
+/** One short line: how long nothing has arrived, when the reading is old, and why. */
 @Composable
-private fun Hours(state: AppState, now: Weather) {
-    val reading = state.reading ?: return
-    val format = DateFormat.getTimeFormat(LocalContext.current)
-    val columns = listOf(Triple(stringResource(R.string.now), now.condition, now.temp)) +
-        reading.nextHours(state.now).map { Triple(reading.timeOf(it.start, format), it.condition, state.unit.show(it.temp)) }
-    val perRow = if (LocalDensity.current.fontScale > 1.3f) 2 else 4
-    Column(
-        Modifier.padding(top = 20.dp).fillMaxWidth()
-            .background(Palette.surface, RoundedCornerShape(20.dp)).padding(horizontal = 8.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        columns.chunked(perRow).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                row.forEach { (time, condition, temp) -> Hour(time, condition, temp, Modifier.weight(1f)) }
-                repeat(perRow - row.size) { Box(Modifier.weight(1f)) }
-            }
-        }
-    }
-}
-
-@Composable
-private fun Hour(time: String, condition: Condition, temp: Int, modifier: Modifier) {
-    val name = stringResource(label(condition))
-    // Read as one item: time, sky, temperature.
-    Column(
-        modifier.semantics(mergeDescendants = true) {},
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text(time, style = Type.small, textAlign = TextAlign.Center)
-        MiniIcon(condition, Modifier.padding(vertical = 8.dp).width(32.dp).semantics { contentDescription = name })
-        Text("$temp°", style = Type.medium)
-    }
-}
-
-@Composable
-private fun Views(weather: Weather?) {
-    Text(stringResource(R.string.long_press_shows), Modifier.padding(top = 20.dp), style = Type.small)
-    Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        val none = stringResource(R.string.matrix_none)
-        val high = weather?.high
-        val low = weather?.low
-        listOf(
-            Triple(View.NOW, R.string.view_now, weather?.let { stringResource(R.string.matrix_now, stringResource(label(it.condition)), it.temp) }),
-            Triple(View.NEXT, R.string.view_next, weather?.takeIf { it.next.isNotEmpty() }?.let { stringResource(R.string.matrix_next) }),
-            Triple(View.HILO, R.string.view_hilo, if (high != null && low != null) stringResource(R.string.matrix_hilo, high, low) else null),
-        ).forEach { (view, name, description) ->
-            Column(
-                Modifier.weight(1f).semantics(mergeDescendants = true) {},
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Matrix(weather, description ?: none, Modifier.fillMaxWidth(), view)
-                Text(stringResource(name), style = Type.small, textAlign = TextAlign.Center)
-            }
-        }
-    }
-}
-
-@Composable
-private fun CauseNote(state: AppState, kind: HomeKind, cause: Cause) {
+private fun problemText(state: AppState, kind: HomeKind, cause: Cause): String {
     val why = when (cause) {
         Cause.LOCATION_OFF -> R.string.cause_location_off
         Cause.ALWAYS_MISSING -> R.string.cause_always_missing
@@ -174,73 +161,92 @@ private fun CauseNote(state: AppState, kind: HomeKind, cause: Cause) {
         Cause.NO_PLACE -> R.string.cause_no_place
         Cause.RESTRICTED, Cause.BATTERY -> R.string.cause_background
         Cause.BAD_ANSWER -> R.string.cause_bad_answer
-        Cause.UNKNOWN -> R.string.cause_unknown
-    }
-    val tail = when {
-        kind != HomeKind.STALE -> R.string.tail_none
-        state.dimOld -> R.string.tail_dimmed
-        else -> R.string.tail_last
-    }
-    // The background location note is complete as it is.
-    val own = cause == Cause.ALWAYS_MISSING
-    val title = if (own) R.string.always_missing_title else R.string.stale_title
-    val text = if (own) stringResource(why) else stringResource(why) + " " + stringResource(tail)
-    Note {
-        Text(stringResource(title), style = Type.bold)
-        Text(text, Modifier.padding(top = 4.dp), style = Type.small)
-    }
-}
-
-/** The button that opens where [cause] can be put right, and "Update now". */
-@Composable
-private fun ColumnScope.FixButtons(state: AppState, cause: Cause, actions: Actions) {
-    End {
-        val fix: Pair<String, () -> Unit>? = when (cause) {
-            Cause.LOCATION_OFF -> stringResource(R.string.open_app_settings) to actions.openAppSettings
-            Cause.ALWAYS_MISSING -> stringResource(R.string.always_missing_button) to actions.allowAlways
-            Cause.NO_PLACE -> stringResource(R.string.open_location_settings) to actions.openLocationSettings
-            Cause.RESTRICTED -> stringResource(R.string.background_updates) to actions.openAppSettings
-            Cause.BATTERY -> stringResource(R.string.background_updates) to actions.openBatterySettings
-            Cause.OFFLINE, Cause.BAD_ANSWER, Cause.UNKNOWN -> null
-        }
-        val update = stringResource(if (state.updating) R.string.updating else R.string.update_now)
-        if (fix == null) {
-            Cta(update, actions.updateNow, enabled = !state.updating)
-        } else {
-            Cta(fix.first, fix.second)
-            Ghost(update) { if (!state.updating) actions.updateNow() }
+        Cause.UNKNOWN -> null
+    }?.let { stringResource(it) }
+    val reading = state.reading
+    val since = if (reading == null || kind != HomeKind.STALE) {
+        null
+    } else {
+        when (val age = ageOf(reading.age(state.now))) {
+            is Age.Hours -> stringResource(R.string.no_updates_hours, age.count)
+            is Age.Days -> stringResource(R.string.no_updates_days, age.count)
+            else -> stringResource(R.string.no_updates_unknown)
         }
     }
+    return listOfNotNull(since, why).joinToString(" ").ifEmpty { stringResource(R.string.never_updated) }
 }
 
+/** With the red dot in front, which wraps along with the text. */
 @Composable
-fun SettingsScreen(state: AppState, actions: Actions) = Page {
-    fun open(onClick: () -> Unit) = Modifier.clickable(role = Role.Button, onClick = onClick)
-    Title(stringResource(R.string.settings))
-    Gap(12.dp)
-    Line(stringResource(R.string.location), first = true, modifier = open(actions.openLocation)) {
-        Value(state.city?.name ?: stringResource(R.string.follow_me))
+private fun ProblemLine(text: String, modifier: Modifier) {
+    val dot = InlineTextContent(Placeholder(13.sp, 13.sp, PlaceholderVerticalAlign.TextCenter)) {
+        Box(Modifier.fillMaxSize().padding(start = 0.dp, end = 6.dp, top = 3.dp, bottom = 3.dp).background(Palette.red, CircleShape))
     }
-    val celsius = state.unit == TempUnit.CELSIUS
-    Line(
-        stringResource(R.string.temperature_unit),
-        modifier = open { actions.setUnit(if (celsius) TempUnit.FAHRENHEIT else TempUnit.CELSIUS) },
-    ) {
-        Value(stringResource(if (celsius) R.string.celsius else R.string.fahrenheit))
-    }
-    Line(stringResource(R.string.update_every), modifier = Modifier.semantics(mergeDescendants = true) {}) {
-        Value(stringResource(R.string.thirty_minutes))
-    }
-    SwitchLine(
-        stringResource(R.string.animate_selected), stringResource(R.string.animate_selected_sub),
-        state.animateToy, actions.setAnimate,
+    Text(
+        buildAnnotatedString {
+            appendInlineContent("dot", " ")
+            append(text)
+        },
+        modifier,
+        // Balanced, so that a second line is never one word.
+        style = Type.small.copy(lineBreak = LineBreak.Heading),
+        textAlign = TextAlign.Center,
+        inlineContent = mapOf("dot" to dot),
     )
-    SwitchLine(stringResource(R.string.dim_old), stringResource(R.string.dim_old_sub), state.dimOld, actions.setDim)
-    Line(stringResource(R.string.glyph_toys), modifier = open(actions.openToys)) {
-        Value(stringResource(R.string.open))
+}
+
+/** The one button that puts [cause] right. */
+@Composable
+private fun Fix(state: AppState, cause: Cause, actions: Actions) {
+    val fix: Pair<Int, () -> Unit>? = when (cause) {
+        Cause.LOCATION_OFF -> R.string.open_app_settings to actions.openAppSettings
+        Cause.ALWAYS_MISSING -> R.string.always_missing_button to actions.fixAlways
+        Cause.NO_PLACE -> R.string.open_location_settings to actions.openLocationSettings
+        Cause.RESTRICTED -> R.string.allow_background to actions.openAppSettings
+        Cause.BATTERY -> R.string.allow_background to actions.openBatterySettings
+        Cause.OFFLINE, Cause.BAD_ANSWER, Cause.UNKNOWN -> null
     }
-    actions.openTestTools?.let {
-        Line(stringResource(R.string.test_tools), modifier = open(it)) { Value(stringResource(R.string.open)) }
+    if (fix != null) {
+        Cta(stringResource(fix.first), fix.second)
+    } else {
+        Cta(
+            stringResource(if (state.updating) R.string.updating else R.string.update_now),
+            actions.updateNow,
+            enabled = !state.updating,
+        )
     }
-    End { Text(stringResource(R.string.attribution), style = Type.small) }
+}
+
+/** °C and °F side by side, the chosen one bright. Each is its own target of at least 48. */
+@Composable
+private fun Units(chosen: TempUnit, onChoose: (TempUnit) -> Unit) {
+    // The empty end of the °F target hangs into the page's margin, so that its text lines up with the other values.
+    val width = rememberTextMeasurer().measure("°F", Type.body).size.width
+    val spare = with(LocalDensity.current) { 43.dp - width.toDp() }.coerceAtLeast(0.dp)
+    Row(Modifier.offset(x = spare).selectableGroup(), horizontalArrangement = Arrangement.Start) {
+        for (unit in TempUnit.entries) {
+            val celsius = unit == TempUnit.CELSIUS
+            val name = stringResource(if (celsius) R.string.celsius else R.string.fahrenheit)
+            Box(
+                Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                    .selectable(unit == chosen, role = Role.RadioButton, onClick = { onChoose(unit) })
+                    .semantics { contentDescription = name }
+                    .padding(horizontal = 5.dp),
+                contentAlignment = if (celsius) Alignment.CenterEnd else Alignment.CenterStart,
+            ) {
+                Text(
+                    if (celsius) "°C" else "°F",
+                    style = if (unit == chosen) Type.medium else Type.body.copy(color = Palette.muted),
+                )
+            }
+        }
+    }
+}
+
+/** In debug builds a long press opens the test tools. */
+@Composable
+private fun Credit(openTestTools: (() -> Unit)?) {
+    Box(Modifier.fillMaxWidth().testToolsPress(openTestTools)) {
+        Text(stringResource(R.string.attribution), Modifier.padding(top = Space.m), style = Type.small)
+    }
 }

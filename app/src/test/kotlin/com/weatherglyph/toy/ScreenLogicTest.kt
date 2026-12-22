@@ -7,9 +7,7 @@ import com.weatherglyph.toy.core.Problem
 import com.weatherglyph.toy.core.Reading
 import org.junit.Assert.assertEquals
 import org.junit.Test
-import java.text.SimpleDateFormat
 import java.time.ZoneId
-import java.util.Locale
 
 class ScreenLogicTest {
     private val reading = Reading(0, 20.0, Condition.RAIN, emptyList(), emptyList(), ZoneId.of("Asia/Tokyo"))
@@ -89,13 +87,6 @@ class ScreenLogicTest {
         assertEquals(false, leftBehind(old, follows = true, always = true))
         assertEquals(false, leftBehind(old, follows = false, always = false))
         assertEquals(false, leftBehind(null, follows = true, always = false))
-    }
-
-    @Test
-    fun `hours are shown on the clocks of the place`() {
-        // 0:00 in Greenwich is 9:00 in Tokyo, whatever the phone is set to.
-        assertEquals("09:00", reading.timeOf(0, SimpleDateFormat("HH:mm", Locale.US)))
-        assertEquals("9:00 AM", reading.timeOf(0, SimpleDateFormat("h:mm a", Locale.US)))
     }
 
     @Test

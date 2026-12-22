@@ -106,7 +106,7 @@ class WeatherToyService : Service() {
         },
         weather = { store.load().weather(live.store.reading, System.currentTimeMillis()) },
         animationsEnabled = {
-            store.load().animate && Settings.Global.getFloat(contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) != 0f
+            Settings.Global.getFloat(contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) != 0f
         },
         draw = draw,
         maxLed = { store.load().maxLed },

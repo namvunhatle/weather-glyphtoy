@@ -7,6 +7,8 @@ import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -21,9 +23,9 @@ import com.weatherglyph.toy.ui.Actions
 import com.weatherglyph.toy.ui.AppState
 import com.weatherglyph.toy.ui.AppTheme
 import com.weatherglyph.toy.ui.HomeScreen
+import com.weatherglyph.toy.ui.LocalArt
 import com.weatherglyph.toy.ui.LocationForm
 import com.weatherglyph.toy.ui.LocationScreen
-import com.weatherglyph.toy.ui.SettingsScreen
 import com.weatherglyph.toy.ui.TurnOnScreen
 import com.weatherglyph.toy.ui.WelcomeScreen
 import org.junit.Rule
@@ -69,15 +71,22 @@ class ScreensTest(private val width: Int, private val fontScale: Float, private 
     private val old = fresh.copy(reading = reading(3 * HOUR_MS, Condition.CLOUDY, 22.0))
 
     /** Renders [content] as tall as it needs to be, so that nothing below the fold is left unchecked. */
-    private fun shot(name: String, content: @Composable () -> Unit) {
+    private fun shot(name: String, content: @Composable () -> Unit) = shot(name, null, content)
+
+    private fun shot(name: String, tap: String?, content: @Composable () -> Unit) {
         TimeZone.setDefault(TimeZone.getTimeZone("UTC"))
         RuntimeEnvironment.setQualifiers("w${width}dp-h${if (fontScale > 1) 1500 else 800}dp-xhdpi")
+        val art = ArtStore(RuntimeEnvironment.getApplication().assets)
         compose.setContent {
             val density = LocalDensity.current
-            CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
+            CompositionLocalProvider(
+                LocalDensity provides Density(density.density, fontScale),
+                LocalArt provides { art[it] },
+            ) {
                 AppTheme { content() }
             }
         }
+        if (tap != null) compose.onNodeWithContentDescription(tap).performClick()
         compose.onNode(isRoot()).captureRoboImage("${System.getProperty("screens.dir")}/$name-$suffix.png")
     }
 
@@ -86,13 +95,41 @@ class ScreensTest(private val width: Int, private val fontScale: Float, private 
 
     @Test fun welcome() = shot("1-welcome") { WelcomeScreen(base, Actions()) }
 
-    @Test fun location() = shot("2-location", location(base))
+    @Test fun turnOn() = shot("2-turn-on") { TurnOnScreen(base, Actions()) }
+
+    @Test fun home() = shot("3-home") { HomeScreen(fresh, Actions()) }
+
+    @Test fun homeNext() = shot("3-home-next", "Rain, 24 degrees") { HomeScreen(fresh, Actions()) }
+
+    @Test fun homeNoReading() = shot("3-home-empty") { HomeScreen(base, Actions()) }
+
+    @Test fun homeFirstUpdate() = shot("3-home-empty-updating") { HomeScreen(base.copy(updating = true), Actions()) }
+
+    @Test fun stopped() = shot("4-problem-background") { HomeScreen(old, Actions()) }
+
+    @Test fun stoppedOffline() = shot("4-problem-offline") {
+        HomeScreen(old.copy(connected = false, problem = Problem.OFFLINE), Actions())
+    }
+
+    @Test fun stoppedBackgroundLocation() = shot("4-problem-background-location") {
+        HomeScreen(old.copy(alwaysAllowed = false), Actions())
+    }
+
+    @Test fun leftBehind() = shot("4-problem-old-place") { HomeScreen(leftBehind, Actions()) }
+
+    @Test fun location() = shot("5-location", location(base))
+
+    @Test fun locationAlways() =
+        shot("5-location-second-question", location(base.copy(approximateAllowed = true)))
 
     @Test fun locationDenied() =
-        shot("2-location-denied", location(base.copy(askedApproximate = true, rationale = true)))
+        shot("5-location-denied", location(base.copy(askedApproximate = true, rationale = true)))
+
+    @Test fun locationDeniedForGood() =
+        shot("5-location-denied-for-good", location(base.copy(askedApproximate = true, deniedForGood = true)))
 
     @Test fun locationCity() = shot(
-        "2-location-city",
+        "5-location-city",
         location(
             base,
             LocationForm(
@@ -104,47 +141,16 @@ class ScreensTest(private val width: Int, private val fontScale: Float, private 
         ),
     )
 
-    @Test fun turnOn() = shot("3-turn-on") {
-        TurnOnScreen(base, Actions())
-    }
-
-    @Test fun home() = shot("4-home") { HomeScreen(fresh, Actions()) }
-
-    @Test fun homeNoReading() = shot("4-home-empty") { HomeScreen(base, Actions()) }
-
-    @Test fun homeFirstUpdate() = shot("4-home-empty-updating") { HomeScreen(base.copy(updating = true), Actions()) }
-
     @Test fun locationSearchFailed() =
-        shot("2-location-search-failed", location(base, LocationForm(oneCity = true, query = "Hanoi", search = SearchState.Failed)))
+        shot("5-location-search-failed", location(base, LocationForm(oneCity = true, query = "Hanoi", search = SearchState.Failed)))
 
-    @Test fun locationDeniedForGood() =
-        shot("2-location-denied-for-good", location(base.copy(askedApproximate = true, deniedForGood = true)))
-
-    @Test fun settings() = shot("5-settings") { SettingsScreen(fresh, Actions(openTestTools = {})) }
-
-    @Test fun stopped() = shot("6-stopped") { HomeScreen(old, Actions()) }
-
-    @Test fun stoppedOffline() = shot("6-stopped-offline") {
-        HomeScreen(old.copy(connected = false, problem = Problem.OFFLINE), Actions())
-    }
-
-    @Test fun stoppedBackgroundLocation() = shot("6-stopped-background-location") {
-        HomeScreen(old.copy(alwaysAllowed = false), Actions())
-    }
-
-    @Test fun leftBehind() = shot("4-home-old-place") {
-        HomeScreen(leftBehind, Actions())
-    }
-
-    @Test fun testTools() = shot("7-test-tools") {
+    @Test fun testTools() = shot("6-test-tools") {
         TestToolsScreen(fresh, ToyStore(RuntimeEnvironment.getApplication()), {}, Actions())
     }
 
+    @Test fun controlsOnWelcome() = touchTargets { WelcomeScreen(base, Actions()) }
+
     @Test fun controlsOnTurnItOn() = touchTargets { TurnOnScreen(base, Actions()) }
-
-    @Test fun controlsOnHome() = touchTargets { HomeScreen(old, Actions()) }
-
-    @Test fun controlsOnSettings() = touchTargets { SettingsScreen(fresh, Actions(openTestTools = {})) }
 
     @Test fun controlsOnLocation() = touchTargets(location(base.copy(askedApproximate = true, rationale = true)))
 

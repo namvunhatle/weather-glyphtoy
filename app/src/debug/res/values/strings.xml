@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Test tools only: none of this is in a release build. -->
+<resources>
+    <string name="test_tools">Test tools</string>
+    <string name="live_weather">Live weather</string>
+    <string name="sample_weather">Sample weather</string>
+    <string name="sample_note">The toy shows what you pick here, not live weather.</string>
+    <string name="last_error">Last problem: %1$s</string>
+    <string name="problem_none">none</string>
+    <string name="temperature">Temperature: %1$d°</string>
+    <string name="old_data">Old data (dimmed)</string>
+    <string name="brightness_test">Brightness test</string>
+    <string name="brightness_test_note">The toy shows raw LED values instead of weather. First all steps, dimmest on the left (0, 512, 1023, 2047, 3071, 4095), then one numbered step per long press.</string>
+    <string name="max_brightness">Maximum brightness sent for weather</string>
+</resources>

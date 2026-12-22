@@ -2,14 +2,21 @@ package com.weatherglyph.toy
 
 import android.Manifest.permission.ACCESS_BACKGROUND_LOCATION
 import android.Manifest.permission.ACCESS_COARSE_LOCATION
+import android.content.Context
 import android.provider.Settings
-import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasSetTextAction
-import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.test.core.app.ActivityScenario
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -18,7 +25,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
-/** The real activity: first run, later runs and system back. */
+/** The real activity: first open, later opens and system back. Updates only wait, so nothing is sent. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "w360dp-h800dp")
 class AppFlowTest {
@@ -26,6 +33,19 @@ class AppFlowTest {
     val compose = createEmptyComposeRule()
 
     private val app = RuntimeEnvironment.getApplication()
+    private lateinit var live: LiveWeather
+
+    private fun setInstance(value: LiveWeather?) =
+        LiveWeather::class.java.getDeclaredField("instance").apply { isAccessible = true }.set(null, value)
+
+    @Before
+    fun setUp() {
+        live = LiveWeather(app, {})
+        setInstance(live)
+    }
+
+    @After
+    fun tearDown() = setInstance(null)
 
     private fun click(text: String) = compose.onNodeWithText(text).performScrollTo().performClick()
     private fun shows(text: String) = compose.onNodeWithText(text).assertExists()
@@ -35,39 +55,68 @@ class AppFlowTest {
     }
 
     @Test
-    fun `first run goes through the three steps and later runs open Home`() {
-        // Still pictures, so that the test can tell when a screen is done.
-        Settings.Global.putFloat(app.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 0f)
+    fun `first open goes to the toy rows and later opens go to the main screen`() {
         shadowOf(app).grantPermissions(ACCESS_COARSE_LOCATION, ACCESS_BACKGROUND_LOCATION)
         ActivityScenario.launch(MainActivity::class.java).use {
-            click("Set up")
-            click("Continue")
-            shows("Put it on the Glyph Matrix")
+            shows("Weather for the Glyph Matrix")
+            click("Use current location")
+            shows("Glyph Toys")
             it.back()
-            shows("Where should it show weather for?")
-            click("Continue")
-            click("Do the rest later")
-            shows("Your area")
+            click("Use current location")
+            click("Done")
+            shows("Temperature")
         }
         ActivityScenario.launch(MainActivity::class.java).use {
-            click("Settings")
             click("Location")
-            click("One city")
-            shows("Search for a city")
-            // One letter is not searched for, so this stays off the internet.
-            compose.onNode(hasSetTextAction()).performTextInput("H")
-            compose.waitForIdle()
-            shows("H")
+            click("City")
+            shows("Search")
             it.back()
-            shows("Update every")
+            click("Location")
             // Left without saving, so the choice starts afresh.
-            click("Location")
-            compose.onNodeWithText("Search for a city").assertDoesNotExist()
+            compose.onNodeWithText("Search").assertDoesNotExist()
             it.back()
-            click("Temperature")
-            shows("Fahrenheit")
+            click("Glyph Matrix")
+            shows("Glyph Toys")
+            click("Done")
+            compose.onNodeWithContentDescription("Fahrenheit").performScrollTo().performClick()
+            compose.onNodeWithContentDescription("Fahrenheit").assertIsSelected()
+            compose.onNodeWithText("Weather data by Open-Meteo.com, CC BY 4.0")
+                .performScrollTo().performSemanticsAction(SemanticsActions.OnLongClick)
+            shows("Test tools")
             it.back()
-            shows("Your area")
+            shows("Temperature")
+        }
+    }
+
+    @Test
+    fun `choose a city opens the search`() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            click("Choose a city")
+            compose.onNode(hasSetTextAction()).assertExists()
+            it.back()
+            shows("Weather for the Glyph Matrix")
+        }
+    }
+
+    @Test
+    fun `the second location question is explained before it is asked`() {
+        shadowOf(app).grantPermissions(ACCESS_COARSE_LOCATION)
+        ActivityScenario.launch(MainActivity::class.java).use {
+            compose.onNodeWithText("Allow all the time", substring = true).assertDoesNotExist()
+            click("Use current location")
+            compose.onNodeWithText("to keep the weather updated", substring = true).assertExists()
+            it.onActivity { activity -> assertEquals(null, shadowOf(activity).lastRequestedPermission) }
+        }
+    }
+
+    @Test
+    fun `choices saved by 0_3_2 are ignored`() {
+        app.getSharedPreferences("debug", Context.MODE_PRIVATE).edit()
+            .putBoolean("animate", false).putBoolean("dimOld", false).putString("unit", "FAHRENHEIT").commit()
+        Settings.Global.putFloat(app.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
+        live.store.onboarded = true
+        ActivityScenario.launch(MainActivity::class.java).use {
+            compose.onNodeWithContentDescription("Fahrenheit").assertIsSelected()
         }
     }
 }

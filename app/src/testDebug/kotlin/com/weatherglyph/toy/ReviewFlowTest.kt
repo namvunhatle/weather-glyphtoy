@@ -2,6 +2,7 @@ package com.weatherglyph.toy
 
 import android.Manifest.permission.ACCESS_COARSE_LOCATION
 import android.content.pm.PackageManager.PERMISSION_DENIED
+import android.net.ConnectivityManager
 import android.content.pm.PackageManager.PERMISSION_GRANTED
 import android.os.Looper
 import android.provider.Settings
@@ -13,7 +14,9 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.test.core.app.ActivityScenario
+import com.weatherglyph.toy.core.Attempts
 import com.weatherglyph.toy.core.HOUR_MS
+import com.weatherglyph.toy.core.Problem
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -83,10 +86,7 @@ class ReviewFlowTest {
         compose.waitForIdle()
     }
 
-    private fun toLocation() {
-        click("Settings")
-        click("Location")
-    }
+    private fun toLocation() = click("Location")
 
     @Test
     fun `1 closing the question is not a refusal for good`() {
@@ -94,12 +94,11 @@ class ReviewFlowTest {
             toLocation()
             it.answer("Allow location", granted = false, rationaleAfter = false)
             shows("Ask again")
-            compose.onNodeWithText("Android won’t ask again", substring = true).assertDoesNotExist()
             // A real first and second refusal.
             it.answer("Ask again", granted = false, rationaleAfter = true)
             shows("Ask again")
             it.answer("Ask again", granted = false, rationaleAfter = false)
-            compose.onNodeWithText("Android won’t ask again", substring = true).assertExists()
+            shows("Open app settings")
             compose.onNodeWithText("Ask again").assertDoesNotExist()
         }
     }
@@ -111,7 +110,7 @@ class ReviewFlowTest {
         live.store.saveReading(ChosenPlaceTest.SAMPLE, System.currentTimeMillis(), false)
         ActivityScenario.launch(MainActivity::class.java).use {
             toLocation()
-            click("Follow me")
+            click("Current location")
             it.answer("Allow location", granted = true, rationaleAfter = false)
             assertEquals(hanoi, live.store.city)
         }
@@ -121,7 +120,7 @@ class ReviewFlowTest {
     fun `6 the search field reads out what was typed`() {
         ActivityScenario.launch(MainActivity::class.java).use {
             toLocation()
-            click("One city")
+            click("City")
             compose.onNode(hasSetTextAction()).performTextInput("H")
             compose.waitForIdle()
             val config = compose.onNode(hasSetTextAction()).fetchSemanticsNode().config
@@ -132,9 +131,13 @@ class ReviewFlowTest {
 
     @Test
     fun `8 an update is still running after a rotation`() {
+        // A city and no network: the update ends at once, without the internet.
+        shadowOf(app.getSystemService(ConnectivityManager::class.java)).setActiveNetworkInfo(null)
+        live.store.city = City("Hanoi", 210, 1058)
         live.store.saveReading(ChosenPlaceTest.SAMPLE, System.currentTimeMillis() - 3 * HOUR_MS, false)
+        // Just failed, so that opening the app does not start an update of its own.
+        live.store.attempts = Attempts(1, System.currentTimeMillis(), Problem.OFFLINE)
         ActivityScenario.launch(MainActivity::class.java).use {
-            work()
             click("Update now")
             compose.waitForIdle()
             shows("Updating…")

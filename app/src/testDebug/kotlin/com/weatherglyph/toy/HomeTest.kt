@@ -1,40 +1,44 @@
 package com.weatherglyph.toy
 
-import android.provider.Settings
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertHeightIsAtLeast
-import androidx.compose.ui.test.click
-import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.assertWidthIsAtLeast
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import com.weatherglyph.toy.core.Art
 import com.weatherglyph.toy.core.Condition
 import com.weatherglyph.toy.core.HOUR_MS
-import com.weatherglyph.toy.core.Hour
 import com.weatherglyph.toy.core.Problem
 import com.weatherglyph.toy.core.Reading
+import com.weatherglyph.toy.core.Renderer
+import com.weatherglyph.toy.core.TempUnit
+import com.weatherglyph.toy.core.ToyController
+import com.weatherglyph.toy.core.View
+import com.weatherglyph.toy.core.Weather
 import com.weatherglyph.toy.ui.Actions
 import com.weatherglyph.toy.ui.AppState
 import com.weatherglyph.toy.ui.AppTheme
 import com.weatherglyph.toy.ui.HomeScreen
-import org.junit.After
+import com.weatherglyph.toy.ui.LocalArt
+import com.weatherglyph.toy.ui.toyFrame
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import java.time.Instant
-import java.time.ZoneId
-import java.util.TimeZone
+import java.time.ZoneOffset
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE) // Measures text with the real font.
@@ -43,19 +47,12 @@ class HomeTest {
     @get:Rule
     val compose = createComposeRule()
 
-    private val phoneZone = TimeZone.getDefault()
-
-    @After
-    fun restoreZone() = TimeZone.setDefault(phoneZone)
-
-    // 9:41 in Tokyo.
-    private val now = Instant.parse("2026-12-23T00:41:00Z").toEpochMilli()
-    private val nextHour = Instant.parse("2026-12-23T01:00:00Z").toEpochMilli()
-    private val reading = Reading(
-        now, 20.0, Condition.RAIN, List(3) { Hour(nextHour + it * HOUR_MS, 21.0 + it, Condition.CLOUDY) }, emptyList(),
-        ZoneId.of("Asia/Tokyo"),
+    private val now = 1_800_000_000_000L
+    private val reading = Reading(now, 20.0, Condition.RAIN, emptyList(), emptyList(), ZoneOffset.UTC)
+    private val state = AppState(
+        now, reading, approximateAllowed = true, alwaysAllowed = true, batteryUnrestricted = true,
     )
-    private val state = AppState(now, reading, approximateAllowed = true, alwaysAllowed = true, motion = false)
+    private val old = state.copy(now = now + 3 * HOUR_MS, batteryUnrestricted = false)
 
     private fun show(state: AppState, actions: Actions = Actions(), fontScale: Float = 1f) = compose.setContent {
         CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
@@ -63,46 +60,42 @@ class HomeTest {
         }
     }
 
-    private fun showsHours(setting: String, vararg hours: String) {
-        TimeZone.setDefault(TimeZone.getTimeZone("America/New_York"))
-        Settings.System.putString(RuntimeEnvironment.getApplication().contentResolver, Settings.System.TIME_12_24, setting)
+    private fun says(text: String) = compose.onNodeWithText(text, substring = true).assertExists()
+    private fun silent(text: String) = compose.onNodeWithText(text, substring = true).assertDoesNotExist()
+    private fun press(text: String) = compose.onNodeWithText(text).performScrollTo().performClick()
+
+    @Test
+    fun `tapping the matrix goes through the toy's three views and the line names them`() {
         show(state)
-        hours.forEach { compose.onNodeWithText(it).assertExists() }
+        says("Updated just now")
+        compose.onNodeWithContentDescription("Rain, 20 degrees").performClick()
+        says("Next 3 hours")
+        silent("Updated just now")
+        compose.onNodeWithContentDescription("No reading yet").performClick()
+        says("High and low")
+        compose.onNodeWithContentDescription("No reading yet").performClick()
+        says("Updated just now")
     }
 
     @Test
-    fun `hours are those of the place on a 24-hour phone`() = showsHours("24", "10:00", "11:00", "12:00")
-
-    @Test
-    fun `hours are those of the place on a 12-hour phone`() =
-        showsHours("12", "10:00 AM", "11:00 AM", "12:00 PM")
-
-    private fun settingsIsCentred(fontScale: Float, city: City? = null) {
-        var opened = 0
-        show(state.copy(city = city), Actions(openSettings = { opened++ }), fontScale)
-        val title = compose.onNodeWithText(city?.name ?: "Your area").getUnclippedBoundsInRoot()
-        val button = compose.onNodeWithText("Settings")
-        val bounds = button.getUnclippedBoundsInRoot()
-        // Android enlarges big text less than small text, so measure the line where there is only one.
-        val firstLine = if (city == null) title.bottom - title.top else 32.dp
-        assertEquals((title.top + firstLine / 2).value, ((bounds.top + bounds.bottom) / 2).value, 0.6f)
-        // The title stays where the design has it, and all of the target works.
-        assertEquals(24f, title.top.value, 0.6f)
-        button.assertHeightIsAtLeast(48.dp)
-        button.performTouchInput { click(Offset(centerX, 1f)) }
-        button.performTouchInput { click(Offset(centerX, height - 1f)) }
-        assertEquals(2, opened)
+    fun `an old reading has one short line and one button`() {
+        var battery = 0
+        show(old, Actions(openBatterySettings = { battery++ }))
+        says("No updates for 3 h. Background updates are off.")
+        compose.onNodeWithContentDescription("Old reading, Rain, 20 degrees").assertExists()
+        silent("Update now")
+        press("Allow background updates")
+        assertEquals(1, battery)
     }
 
     @Test
-    fun `Settings is centred on the title`() = settingsIsCentred(1f)
-
-    @Test
-    fun `Settings is centred on the title in large text`() = settingsIsCentred(2f)
-
-    @Test
-    fun `Settings is centred on the first line of a long title`() =
-        settingsIsCentred(1f, City("Llanfairpwllgwyngyll by the Menai Strait", 532, -42))
+    fun `a problem without a button of its own offers Update now`() {
+        var asked = 0
+        show(old.copy(problem = Problem.OFFLINE), Actions(updateNow = { asked++ }))
+        says("No updates for 3 h. No connection.")
+        press("Update now")
+        assertEquals(1, asked)
+    }
 
     @Test
     fun `a recent reading for an old place says why and offers the way out`() {
@@ -110,32 +103,94 @@ class HomeTest {
         val left = state.copy(
             reading = reading.copy(oldPlace = true), alwaysAllowed = false, problem = Problem.ONLY_WHILE_OPEN,
         )
-        show(left, Actions(allowAlways = { asked++ }))
-        compose.onNodeWithText("Location is off in the background").assertExists()
-        compose.onNodeWithText("10:00", substring = true).assertExists()
-        compose.onNodeWithText("Allow all the time").performScrollTo().performClick()
+        show(left, Actions(fixAlways = { asked++ }))
+        says("Background location is off.")
+        silent("No updates")
+        press("Allow all the time")
         assertEquals(1, asked)
-    }
-
-    @Test
-    fun `5 with no reading Home can ask for one`() {
-        var asked = 0
-        show(state.copy(reading = null), Actions(updateNow = { asked++ }))
-        compose.onNodeWithText("No reading yet").assertExists()
-        compose.onNodeWithText("Update now").performScrollTo().performClick()
-        assertEquals(1, asked)
-    }
-
-    @Test
-    fun `5 with no reading Home says that an update is running`() {
-        show(state.copy(reading = null, updating = true))
-        compose.onNodeWithText("Updating…").assertExists()
-        compose.onNodeWithText("Update now").assertDoesNotExist()
     }
 
     @Test
     fun `a city never mentions location`() {
         show(state.copy(city = City("Tokyo", 357, 1397), approximateAllowed = false, alwaysAllowed = false))
-        compose.onNodeWithText("Location is off in the background").assertDoesNotExist()
+        silent("Location access is off")
+        says("Tokyo")
+    }
+
+    @Test
+    fun `with no reading Home can ask for one`() {
+        var asked = 0
+        show(state.copy(reading = null), Actions(updateNow = { asked++ }))
+        says("No reading yet")
+        press("Update now")
+        assertEquals(1, asked)
+    }
+
+    @Test
+    fun `with no reading Home says that an update is running`() {
+        show(state.copy(reading = null, updating = true))
+        says("Updating…")
+        silent("Update now")
+    }
+
+    @Test
+    fun `the unit is chosen in its row`() {
+        var chosen: TempUnit? = null
+        show(state, Actions(setUnit = { chosen = it }))
+        compose.onNodeWithContentDescription("Fahrenheit").performScrollTo().performClick()
+        assertEquals(TempUnit.FAHRENHEIT, chosen)
+    }
+
+    @Test
+    fun `a long press on the credit opens the test tools`() {
+        var opened = 0
+        show(state, Actions(openTestTools = { opened++ }))
+        val credit = compose.onNodeWithText("Weather data by", substring = true)
+        credit.performClick()
+        assertEquals(0, opened)
+        credit.performTouchInput { longClick() }
+        assertEquals(1, opened)
+    }
+
+    private fun targets(fontScale: Float) {
+        show(old, fontScale = fontScale)
+        val controls = compose.onAllNodes(hasClickAction())
+        repeat(controls.fetchSemanticsNodes().size) {
+            controls[it].assertHeightIsAtLeast(48.dp).assertWidthIsAtLeast(48.dp)
+        }
+    }
+
+    @Test
+    fun `every control is at least 48`() = targets(1f)
+
+    @Test
+    fun `every control is at least 48 with large text`() = targets(2f)
+
+    /** A two-frame picture, so that this holds with and without local-art/. */
+    private val art = Art.parse(
+        "GWF2".toByteArray() + byteArrayOf(2, 1, 0, 2, 0, 100) + byteArrayOf(-1, 0, 0, -1),
+    )!!
+    private val weather = Weather(Condition.RAIN, 20, emptyList(), 25, 15)
+
+    @Test
+    fun `the matrix shows what the toy shows, intro and all`() {
+        var frame = IntArray(0)
+        compose.mainClock.autoAdvance = false
+        compose.setContent {
+            CompositionLocalProvider(LocalArt provides { art }) { frame = toyFrame(weather, View.NOW, true) }
+        }
+        compose.mainClock.advanceTimeByFrame()
+        assertArrayEquals(Renderer.toLed(Renderer.frame(weather, art = art, artFrame = 0)), frame)
+        compose.mainClock.advanceTimeBy(1000)
+        assertArrayEquals(Renderer.ledFrame(weather, art = art), frame)
+    }
+
+    @Test
+    fun `without a picture our drawing plays once and holds still`() {
+        var frame = IntArray(0)
+        compose.mainClock.autoAdvance = false
+        compose.setContent { frame = toyFrame(weather, View.NOW, true) }
+        compose.mainClock.advanceTimeBy(ToyController.ANIMATION_MS + 500)
+        assertArrayEquals(Renderer.ledFrame(weather), frame)
     }
 }

@@ -2,6 +2,7 @@ package com.weatherglyph.toy.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Box
@@ -28,6 +29,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
@@ -42,22 +44,25 @@ import com.weatherglyph.toy.core.Condition
 import com.weatherglyph.toy.core.Weather
 import com.weatherglyph.toy.locationStep
 
-/** The fixed picture of the Welcome screen: there is no reading before setup. */
-private val Welcome = Weather(Condition.PARTLY, 24, emptyList(), null, null)
+/** The sample of the first screen: there is no reading before setup. */
+private val Sample = Weather(Condition.PARTLY, 27, emptyList(), null, null)
 
 @Composable
-fun WelcomeScreen(state: AppState, actions: Actions) = Page {
+fun WelcomeScreen(state: AppState, actions: Actions) = Page(top = MatrixTop) {
     Matrix(
-        Welcome,
-        stringResource(R.string.matrix_now, stringResource(R.string.partly), 24),
-        Modifier.fillMaxWidth(),
-        animate = state.motion,
+        Sample,
+        stringResource(R.string.matrix_now, stringResource(R.string.partly), Sample.temp),
+        state.motion,
+        Modifier.fillMaxWidth(0.82f).align(Alignment.CenterHorizontally),
     )
     End {
         Title(stringResource(R.string.welcome_title))
-        Text(stringResource(R.string.welcome_sub), Modifier.padding(top = 8.dp), style = Type.body.copy(color = Palette.muted))
-        Gap(24.dp)
-        Cta(stringResource(R.string.set_up), actions.setUp)
+        Gap(Space.s)
+        Text(stringResource(R.string.location_privacy), style = Type.small)
+        Gap(Space.l)
+        Cta(stringResource(R.string.use_current_location), actions.followMe)
+        Gap(Space.s)
+        Ghost(stringResource(R.string.choose_city), actions.chooseCity)
     }
 }
 
@@ -79,18 +84,20 @@ fun LocationScreen(
     onRetry: () -> Unit,
     actions: Actions,
 ) = Page {
-    Title(stringResource(R.string.location_title))
-    Gap(12.dp)
-    Option(stringResource(R.string.follow_me), stringResource(R.string.follow_me_sub), !form.oneCity) {
+    Title(stringResource(R.string.location))
+    Gap(Space.l)
+    Option(stringResource(R.string.current_location), null, !form.oneCity) {
         onForm(form.copy(oneCity = false))
     }
-    Option(stringResource(R.string.one_city), stringResource(R.string.one_city_sub), form.oneCity) {
+    Gap(Space.s)
+    Option(stringResource(R.string.city), null, form.oneCity) {
         onForm(form.copy(oneCity = true))
     }
     if (form.oneCity) CityPicker(form, onForm, onRetry) else Follow(state, setup, actions)
     if (form.oneCity) {
         End {
-            Text(stringResource(R.string.city_privacy), Modifier.padding(bottom = 16.dp), style = Type.small)
+            Text(stringResource(R.string.city_privacy), style = Type.small)
+            Gap(Space.l)
             Cta(
                 stringResource(if (setup) R.string.next_step else R.string.done),
                 { form.picked?.let(actions.pickCity) },
@@ -106,34 +113,35 @@ private fun ColumnScope.Follow(state: AppState, setup: Boolean, actions: Actions
         state.approximateAllowed, state.alwaysAllowed, state.askedApproximate, state.rationale, state.askedAlways,
         state.deniedForGood,
     )
-    Note(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
-        Text(
-            when (step) {
-                LocationStep.NOT_ASKED -> stringResource(R.string.location_note, state.alwaysLabel)
-                LocationStep.DENIED -> stringResource(R.string.location_denied)
-                LocationStep.DENIED_FOR_GOOD -> stringResource(R.string.location_denied_for_good)
-                LocationStep.NEEDS_ALWAYS -> stringResource(R.string.location_needs_always, state.alwaysLabel)
-                LocationStep.ALWAYS_DENIED -> stringResource(R.string.location_always_denied, state.alwaysLabel)
-                LocationStep.ALLOWED -> stringResource(R.string.location_allowed)
-            },
-            style = Type.small,
-        )
+    val note = when (step) {
+        // Android's first question needs no explaining.
+        LocationStep.NOT_ASKED, LocationStep.ALLOWED -> null
+        LocationStep.DENIED, LocationStep.DENIED_FOR_GOOD -> stringResource(R.string.location_denied)
+        LocationStep.NEEDS_ALWAYS -> stringResource(R.string.location_needs_always, state.alwaysLabel)
+        LocationStep.ALWAYS_DENIED -> stringResource(R.string.location_always_denied, state.alwaysLabel)
+    }
+    if (note != null) {
+        Note(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) { Text(note, style = Type.small) }
     }
     End {
-        Text(stringResource(R.string.location_privacy), Modifier.padding(bottom = 16.dp), style = Type.small)
+        Text(stringResource(R.string.location_privacy), style = Type.small)
+        Gap(Space.l)
         when (step) {
             LocationStep.NOT_ASKED -> Cta(stringResource(R.string.allow_location), actions.allowLocation)
             LocationStep.DENIED -> {
                 Cta(stringResource(R.string.open_app_settings), actions.openAppSettings)
+                Gap(Space.s)
                 Ghost(stringResource(R.string.ask_again), actions.allowLocation)
             }
             LocationStep.DENIED_FOR_GOOD -> Cta(stringResource(R.string.open_app_settings), actions.openAppSettings)
             LocationStep.NEEDS_ALWAYS -> {
                 Cta(stringResource(R.string.allow_always, state.alwaysLabel), actions.allowAlways)
+                Gap(Space.s)
                 Ghost(stringResource(R.string.continue_without), actions.follow)
             }
             LocationStep.ALWAYS_DENIED -> {
                 Cta(stringResource(R.string.open_app_settings), actions.openAppSettings)
+                Gap(Space.s)
                 Ghost(stringResource(R.string.continue_without), actions.follow)
             }
             LocationStep.ALLOWED -> Cta(stringResource(if (setup) R.string.next_step else R.string.done), actions.follow)
@@ -153,15 +161,17 @@ private fun CityPicker(form: LocationForm, onForm: (LocationForm) -> Unit, onRet
     // The saved or picked city stays on show while no list holds it.
     val listed = (search as? SearchState.Found)?.places.orEmpty()
     form.picked?.takeIf { picked -> listed.none { it.toCity() == picked } }?.let {
+        Gap(Space.s)
         Option(it.name, null, true) { pick(it) }
     }
     listed.forEach { hit: CityHit ->
         val city = hit.toCity()
+        Gap(Space.s)
         Option(hit.name, hit.region.ifEmpty { null }, form.picked == city) { pick(city) }
     }
     val message = when (search) {
         SearchState.Searching -> R.string.searching
-        SearchState.Offline -> R.string.search_offline
+        SearchState.Offline -> R.string.cause_offline
         SearchState.Failed -> R.string.search_failed
         is SearchState.Found -> R.string.search_none.takeIf { search.places.isEmpty() }
         SearchState.Idle -> null
@@ -169,11 +179,12 @@ private fun CityPicker(form: LocationForm, onForm: (LocationForm) -> Unit, onRet
     if (message != null) {
         Text(
             stringResource(message),
-            Modifier.padding(top = 12.dp).semantics { liveRegion = LiveRegionMode.Polite },
+            Modifier.padding(top = Space.m).semantics { liveRegion = LiveRegionMode.Polite },
             style = Type.small,
         )
     }
     if (search == SearchState.Offline || search == SearchState.Failed) {
+        Gap(Space.l)
         Ghost(stringResource(R.string.search_retry), onRetry)
     }
 }
@@ -194,7 +205,7 @@ private fun SearchField(query: String, onQuery: (String) -> Unit) {
     BasicTextField(
         state = text,
         // No contentDescription: TalkBack would read it instead of what was typed.
-        modifier = Modifier.padding(top = 12.dp).fillMaxWidth(),
+        modifier = Modifier.padding(top = Space.m).fillMaxWidth(),
         textStyle = Type.body,
         lineLimits = TextFieldLineLimits.SingleLine,
         cursorBrush = SolidColor(Palette.foreground),
@@ -205,7 +216,7 @@ private fun SearchField(query: String, onQuery: (String) -> Unit) {
             Box(
                 Modifier.clip(shape).background(Palette.surface)
                     .border(1.dp, if (focused) Palette.foreground else Palette.border, shape)
-                    .heightIn(min = 56.dp).padding(17.dp),
+                    .heightIn(min = 56.dp).padding(Space.m),
                 contentAlignment = Alignment.CenterStart,
             ) {
                 if (text.text.isEmpty()) Text(label, style = Type.body.copy(color = Palette.muted))
@@ -215,29 +226,30 @@ private fun SearchField(query: String, onQuery: (String) -> Unit) {
     )
 }
 
+/** Shown once after setup, and again from the "Glyph Matrix" row. */
 @Composable
 fun TurnOnScreen(state: AppState, actions: Actions) = Page {
-    Title(stringResource(R.string.turn_on_title))
-    Gap(12.dp)
-    // Android cannot tell whether the toy is added or picked for always-on, so both stay buttons.
-    val add = stringResource(R.string.add_toy)
-    Line(add, first = true, sub = stringResource(R.string.add_toy_sub)) {
-        SmallButton(stringResource(R.string.open), actions.openToys, add)
+    Title(stringResource(R.string.glyph_matrix))
+    Gap(Space.l)
+    // Android cannot tell whether the toy is added or picked for always-on, so the row stays open to tap.
+    Line(
+        stringResource(R.string.glyph_toys),
+        Modifier.clickable(role = Role.Button, onClick = actions.openToys),
+        first = true,
+        sub = stringResource(R.string.glyph_toys_sub),
+    ) {
+        Value(stringResource(R.string.open))
     }
-    val aod = stringResource(R.string.always_on)
-    Line(aod, sub = stringResource(R.string.always_on_sub)) {
-        SmallButton(stringResource(R.string.open), actions.openToys, aod)
-    }
-    val background = stringResource(R.string.background_updates)
-    Line(background, sub = stringResource(R.string.background_updates_sub)) {
-        if (state.batteryUnrestricted) {
-            Text(stringResource(R.string.allowed), style = Type.small)
+    val allowed = state.batteryUnrestricted
+    Line(
+        stringResource(R.string.background_updates),
+        if (allowed) {
+            Modifier.semantics(mergeDescendants = true) {}
         } else {
-            SmallButton(stringResource(R.string.open), actions.openBatterySettings, background)
-        }
+            Modifier.clickable(role = Role.Button, onClick = actions.openBatterySettings)
+        },
+    ) {
+        Value(stringResource(if (allowed) R.string.allowed else R.string.allow), tappable = !allowed)
     }
-    End {
-        Cta(stringResource(R.string.finish), actions.finish)
-        Ghost(stringResource(R.string.later), actions.finish)
-    }
+    End { Cta(stringResource(R.string.done), actions.done) }
 }
