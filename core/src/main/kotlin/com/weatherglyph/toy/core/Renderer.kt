@@ -1,0 +1,250 @@
+package com.weatherglyph.toy.core
+
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.floor
+import kotlin.math.hypot
+import kotlin.math.max
+import kotlin.math.sin
+
+/**
+ * Port of frame() in design/weather-glyph-ui-v1.html. Keep the two in step. The design has no partly
+ * cloudy night: that one is only here.
+ */
+object Renderer {
+    const val SIZE = 25
+
+    /** Time of the still frame: what the toy holds and what always-on shows. */
+    const val STILL_TIME = 0.35
+
+    /**
+     * Full LED brightness, confirmed by a Nothing collaborator in SDK issue 8. SDK 2.0 itself accepts
+     * up to 4095, so the debug screen can still choose that until a phone settles it.
+     */
+    const val MAX_LED = 2047
+    val MAX_LED_CHOICES = listOf(MAX_LED, 4095)
+
+    private val W = intArrayOf(7, 11, 15, 17, 19, 21, 21, 23, 23, 25, 25, 25, 25, 25, 25, 25, 23, 23, 21, 21, 19, 17, 15, 11, 7)
+
+    fun inCircle(x: Int, y: Int) = y in 0 until SIZE && abs(x - 12) <= (W[y] - 1) / 2
+
+    private val D5 = arrayOf(
+        "01110100011000110001100011000101110",
+        "010110010010010010111",
+        "01110100010000100110010001000011111",
+        "01110100010000100110000011000101110",
+        "00010001100101010010111110001000010",
+        "11111100001111000001000011000101110",
+        "00110010001000011110100011000101110",
+        "11111000010001000100010000100001000",
+        "01110100011000101110100011000101110",
+        "01110100011000101111000010001001100",
+    )
+    internal val D3 = mapOf(
+        '0' to "111101101101111", '1' to "010110010010111", '2' to "111001111100111",
+        '3' to "111001111001111", '4' to "101101111001001", '5' to "111100111001111",
+        '6' to "111100111101111", '7' to "111001001010010", '8' to "111101111101111",
+        '9' to "111101111001111", '-' to "000000111000000",
+    )
+    private const val DEGREE = "111101111"
+    private const val ARROW_UP = "001000111011111"
+    private const val ARROW_DOWN = "111110111000100"
+
+    // The design has clear, partly, cloudy and rain; the other four are drawn to match.
+    private fun mini(c: Condition) = when (c) {
+        Condition.CLEAR -> "0010001110111110111000100"
+        Condition.NIGHT -> "0110011000110001110101110"
+        Condition.PARTLY, Condition.PARTLY_NIGHT -> "0001100110011101111100000"
+        Condition.CLOUDY -> "0000001110111111111100000"
+        Condition.RAIN -> "0111011111000000101010100"
+        Condition.STORM -> "0111011111001100110000100"
+        Condition.SNOW -> "1010101110111110111010101"
+        Condition.FOG -> "1111000000111110000001111"
+    }
+
+    private class Canvas {
+        val b = FloatArray(SIZE * SIZE)
+
+        fun set(x: Double, y: Double, v: Double) {
+            // floor(n + 0.5) is JavaScript's Math.round.
+            val xi = floor(x + 0.5).toInt()
+            val yi = floor(y + 0.5).toInt()
+            if (inCircle(xi, yi)) b[yi * SIZE + xi] = v.toFloat()
+        }
+
+        fun set(x: Int, y: Int, v: Double) = set(x.toDouble(), y.toDouble(), v)
+
+        fun bmp(bits: String, w: Int, x0: Int, y0: Int, v: Double) {
+            bits.forEachIndexed { i, c -> if (c == '1') set(x0 + i % w, y0 + i / w, v) }
+        }
+
+        fun disc(cx: Int, cy: Int, r: Double, v: Double) {
+            for (y in 0 until SIZE) for (x in 0 until SIZE) {
+                if (hypot((x - cx).toDouble(), (y - cy).toDouble()) <= r) set(x, y, v)
+            }
+        }
+
+        fun cloud(cx: Int, cy: Int, hi: Double, lo: Double, gap: Boolean = false) {
+            val puffs = arrayOf(doubleArrayOf(-3.4, 1.0, 2.5), doubleArrayOf(0.4, -0.6, 3.3), doubleArrayOf(4.0, 1.0, 2.5))
+            // With a gap, first cut a dark outline so the cloud reads against what is behind it.
+            for (g in if (gap) intArrayOf(1, 0) else intArrayOf(0)) {
+                for (y in 0 until 14) for (x in 0 until SIZE) {
+                    if (y <= cy + 2 + g && puffs.any { (px, py, pr) -> hypot(x - cx - px, y - cy - py) <= pr + g }) {
+                        set(x, y, if (g != 0) 0.0 else if (y >= cy + 1) lo else hi)
+                    }
+                }
+            }
+        }
+
+        fun sun(cx: Int, cy: Int, r: Double, v: Double, p: Double) {
+            disc(cx, cy, r, v)
+            for (i in 0 until 8) {
+                val a = i * PI / 4
+                val q = 0.45 + 0.4 * sin(p + i % 2 * PI)
+                for (d in doubleArrayOf(r + 2, r + 3)) set(cx + cos(a) * d, cy + sin(a) * d, v * max(0.25, q))
+            }
+        }
+    }
+
+    /** 625 values in 0..1, row by row. [weather] is null while there is no reading yet. */
+    fun frame(weather: Weather?, view: View = View.NOW, t: Double = STILL_TIME): FloatArray {
+        val c = Canvas()
+        when {
+            weather == null -> c.noReading(t)
+            view == View.NOW -> {
+                c.illustration(weather.condition, t)
+                c.temperature(weather.temp)
+            }
+            view == View.NEXT -> if (weather.next.isEmpty()) c.noReading(t) else c.next(weather.next)
+            weather.high == null || weather.low == null -> c.noReading(t)
+            else -> c.highLow(weather.high, weather.low)
+        }
+        if (weather?.old == true) for (i in c.b.indices) c.b[i] = (c.b[i] * 0.36).toFloat()
+        return c.b
+    }
+
+    /** The frame as the SDK's setMatrixFrame(int[]) wants it: 625 brightness values in 0..[maxLed]. */
+    fun ledFrame(weather: Weather?, view: View = View.NOW, t: Double = STILL_TIME, maxLed: Int = MAX_LED): IntArray =
+        toLed(frame(weather, view, t), maxLed)
+
+    fun toLed(frame: FloatArray, maxLed: Int = MAX_LED) =
+        IntArray(frame.size) { floor(frame[it].coerceIn(0f, 1f) * maxLed + 0.5).toInt() }
+
+    private fun Canvas.illustration(condition: Condition, t: Double) {
+        val dr = floor(sin(t * 0.9) + 0.5).toInt()
+        when (condition) {
+            Condition.CLEAR -> sun(12, 6, 2.3, 1.0, t * 2.4 + 0.9)
+            Condition.NIGHT -> {
+                for (y in 1 until 13) for (x in 5 until 19) {
+                    if (hypot(x - 11.0, y - 7.0) <= 4.6 && hypot(x - 13.4, y - 5.4) > 4) set(x, y, 1.0)
+                }
+                set(17, 4, 0.55 + 0.4 * sin(t * 3 + 1))
+                set(15, 8, 0.5 + 0.4 * sin(t * 2.3 + 2.5))
+            }
+            Condition.PARTLY -> {
+                sun(15, 5, 2.3, 0.5, t * 2 + 0.9)
+                cloud(10 + dr, 9, 1.0, 0.7, gap = true)
+            }
+            Condition.PARTLY_NIGHT -> {
+                for (y in 0 until SIZE) for (x in 0 until SIZE) {
+                    if (hypot(x - 16.0, y - 5.0) <= 4 && hypot(x - 18.6, y - 3.4) > 3.3) set(x, y, 0.7)
+                }
+                cloud(10 + dr, 9, 1.0, 0.7, gap = true)
+            }
+            Condition.CLOUDY -> {
+                cloud(15 - dr, 5, 0.32, 0.22)
+                cloud(10 + dr, 9, 1.0, 0.7, gap = true)
+            }
+            Condition.RAIN -> {
+                cloud(12, 4, 1.0, 0.7)
+                val drops = arrayOf(8 to 0.0, 11 to 2.4, 14 to 0.9, 17 to 3.2, 9 to 3.4, 15 to 1.7)
+                for ((x, p) in drops) {
+                    val y = 8 + floor((t * 7 + p) % 5).toInt()
+                    for (j in 0 until 2) {
+                        if (y - j in 8..12) set(x - (y - j - 8) / 2, y - j, if (j != 0) 0.35 else 0.8)
+                    }
+                }
+            }
+            Condition.STORM -> {
+                cloud(12, 4, 0.6, 0.4)
+                val f = t % 2.4
+                val on = f < 0.12 || (f > 0.22 && f < 0.9)
+                bmp("001100110011111001100110001000", 5, 10, 7, if (on) 1.0 else 0.5)
+            }
+            Condition.SNOW -> {
+                cloud(12, 4, 1.0, 0.7)
+                arrayOf(8 to 0.0, 11 to 2.6, 14 to 1.2, 17 to 3.6).forEachIndexed { i, (x, p) ->
+                    val k = (t * 1.6 + p) % 5
+                    set(x + (if (sin(t * 1.5 + i) > 0.3) 1 else 0), 8 + floor(k).toInt(), 0.85)
+                }
+            }
+            Condition.FOG -> {
+                val bars = arrayOf(
+                    Bar(2, 8, 9, 0.35), Bar(4, 6, 13, 0.6), Bar(6, 5, 11, 1.0), Bar(8, 8, 12, 0.7), Bar(10, 6, 10, 0.4),
+                )
+                bars.forEachIndexed { i, bar ->
+                    val o = floor(sin(t * 0.8 + i * 1.3) * 2 + 0.5).toInt()
+                    for (k in 0 until bar.width) set(bar.x + o + k, bar.y, bar.v)
+                }
+            }
+        }
+    }
+
+    private class Bar(val y: Int, val x: Int, val width: Int, val v: Double)
+
+    private fun Canvas.noReading(t: Double) {
+        val q = 0.55 + 0.35 * sin(t * 2)
+        for (x in intArrayOf(6, 7, 8, 9, 12, 13, 14, 15)) set(x, 12, q)
+        bmp(DEGREE, 3, 17, 8, q)
+    }
+
+    private fun Canvas.temperature(temp: Int) {
+        val digits = abs(temp).toString()
+        var width = 4 + (if (temp < 0) 4 else 0)
+        for (d in digits) width += if (d == '1') 4 else 6
+        width -= 1
+        var x = Math.floorDiv(SIZE - width, 2) + (if (width < 18) 1 else 0)
+        if (temp < 0) {
+            bmp("111", 3, x, 17, 1.0)
+            x += 4
+        }
+        for (d in digits) {
+            val w = if (d == '1') 3 else 5
+            bmp(D5[d - '0'], w, x, 14, 1.0)
+            x += w + 1
+        }
+        bmp(DEGREE, 3, x, 14, 0.7)
+    }
+
+    private fun Canvas.next(hours: List<Forecast>) {
+        val shown = hours.take(3)
+        // The design only draws two digits. Three characters (-12, 104) move left to stay in the circle.
+        val wide = shown.any { it.temp.toString().length > 2 }
+        shown.forEachIndexed { i, hour ->
+            val y = 3 + i * 7
+            val v = doubleArrayOf(1.0, 0.7, 0.45)[i]
+            bmp(mini(hour.condition), 5, if (wide) 4 else 5, y, v)
+            hour.temp.toString().forEachIndexed { j, ch ->
+                bmp(D3.getValue(ch), 3, (if (wide) 10 else 13) + j * 4, y, v)
+            }
+        }
+    }
+
+    private fun Canvas.highLow(high: Int, low: Int) {
+        bmp(ARROW_UP, 5, 3, 6, 1.0)
+        bmp(ARROW_DOWN, 5, 3, 16, 0.5)
+        number(high, 4, 1.0)
+        number(low, 14, 0.5)
+    }
+
+    private fun Canvas.number(value: Int, y: Int, v: Double) {
+        val text = value.toString()
+        if (value >= 0 && text.length <= 2) {
+            text.forEachIndexed { i, d -> bmp(D5[d - '0'], if (d == '1') 3 else 5, 10 + i * 6, y, v) }
+        } else {
+            // Not in the design: a minus sign or a third digit only fits in the small font.
+            text.forEachIndexed { i, ch -> bmp(D3.getValue(ch), 3, 10 + i * 4, y + 1, v) }
+        }
+    }
+}

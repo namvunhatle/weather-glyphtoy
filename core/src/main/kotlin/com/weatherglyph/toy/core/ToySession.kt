@@ -1,0 +1,128 @@
+package com.weatherglyph.toy.core
+
+/** What the toy needs from the Glyph Matrix SDK. */
+interface GlyphLink {
+    fun open(callback: DetachableCallback)
+
+    /** False if the system refused this app. */
+    fun register(): Boolean
+    fun draw(frame: IntArray)
+    fun close()
+}
+
+interface LinkCallback {
+    fun onConnected()
+    fun onDisconnected()
+}
+
+/**
+ * The SDK is a singleton that keeps its callback after release. This is what it gets to keep:
+ * [detach] drops the only reference back to the toy.
+ */
+class DetachableCallback(private var target: LinkCallback?) : LinkCallback {
+    val attached get() = target != null
+
+    override fun onConnected() {
+        target?.onConnected()
+    }
+
+    override fun onDisconnected() {
+        target?.onDisconnected()
+    }
+
+    fun detach() {
+        target = null
+    }
+}
+
+/**
+ * The toy service's life. Set up on the first binding, released when the last one goes.
+ * [watchData] reports saved changes and returns how to stop watching. [refresh] runs whenever the toy is
+ * selected or gets an always-on tick; it decides itself whether the reading is old enough to update.
+ */
+class ToySession(
+    private val link: GlyphLink,
+    private val newController: (draw: (IntArray) -> Unit) -> ToyController,
+    private val watchData: (onChange: () -> Unit) -> (() -> Unit),
+    private val log: (String) -> Unit,
+    private val refresh: () -> Unit = {},
+) {
+    private var bindings = 0
+    private var controller: ToyController? = null
+    private var callback: DetachableCallback? = null
+    private var unwatch: (() -> Unit)? = null
+    private var connected = false
+
+    /** A new binding: Android reports each distinct Intent once. */
+    fun bind() {
+        bindings++
+        if (controller == null) setUp()
+        refresh()
+    }
+
+    fun unbind() {
+        if (bindings > 0) bindings--
+        if (bindings == 0) release()
+    }
+
+    fun destroy() {
+        bindings = 0
+        release()
+    }
+
+    fun onEvent(event: String?) {
+        when (event) {
+            EVENT_CHANGE -> controller?.nextView()
+            EVENT_AOD -> {
+                controller?.aod()
+                refresh()
+            }
+        }
+    }
+
+    private fun setUp() {
+        val toy = newController(::draw)
+        controller = toy
+        unwatch = watchData(toy::dataChanged)
+        val callback = DetachableCallback(object : LinkCallback {
+            override fun onConnected() {
+                if (!link.register()) {
+                    log("Glyph SDK refused to register this app")
+                    return
+                }
+                connected = true
+                toy.start()
+            }
+
+            override fun onDisconnected() {
+                connected = false
+                toy.stop()
+            }
+        })
+        this.callback = callback
+        link.open(callback)
+    }
+
+    private fun draw(frame: IntArray) {
+        if (connected) link.draw(frame)
+    }
+
+    private fun release() {
+        val toy = controller ?: return
+        controller = null
+        toy.stop()
+        callback?.detach()
+        callback = null
+        unwatch?.invoke()
+        unwatch = null
+        draw(IntArray(Renderer.SIZE * Renderer.SIZE))
+        connected = false
+        link.close()
+    }
+
+    companion object {
+        // Same as GlyphToy.EVENT_CHANGE and EVENT_AOD in the SDK; an app test checks that.
+        const val EVENT_CHANGE = "change"
+        const val EVENT_AOD = "aod"
+    }
+}
