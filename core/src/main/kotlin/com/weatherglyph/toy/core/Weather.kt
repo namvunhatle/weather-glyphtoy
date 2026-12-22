@@ -1,6 +1,8 @@
 package com.weatherglyph.toy.core
 
-enum class Condition { CLEAR, NIGHT, PARTLY, PARTLY_NIGHT, CLOUDY, RAIN, STORM, SNOW, FOG }
+enum class Condition {
+    CLEAR, NIGHT, PARTLY, PARTLY_NIGHT, CLOUDY, OVERCAST, FOG, RAIN, STORM, SLEET, SNOW, WINDY, HOT, COLD,
+}
 
 enum class View { NOW, NEXT, HILO }
 

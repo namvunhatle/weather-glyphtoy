@@ -1,3 +1,5 @@
+import javax.inject.Inject
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.plugin.compose")
@@ -13,8 +15,8 @@ android {
         applicationId = "com.weatherglyph.toy"
         minSdk = 33 // the Glyph Matrix SDK requires 33
         targetSdk = 36
-        versionCode = 6
-        versionName = "0.3.2"
+        versionCode = 7
+        versionName = "0.4.0"
     }
     testOptions {
         unitTests {
@@ -47,6 +49,32 @@ val checkGlyphSdk = tasks.register("checkGlyphSdk") {
     doLast { check(sdk.exists()) { "Missing $sdk. Run scripts/fetch-glyph-sdk.sh first." } }
 }
 tasks.named("preBuild") { dependsOn(checkGlyphSdk) }
+
+// Nothing Weather's pictures are Nothing's copyright: bundled from the gitignored local-art/ when it is
+// there, and simply absent otherwise.
+abstract class BundleArt : DefaultTask() {
+    @get:InputFiles
+    abstract val pictures: ConfigurableFileCollection
+
+    @get:OutputDirectory
+    abstract val assets: DirectoryProperty
+
+    @get:Inject
+    abstract val files: FileSystemOperations
+
+    @TaskAction
+    fun bundle() {
+        files.sync {
+            from(pictures)
+            into(assets.dir("art"))
+        }
+    }
+}
+
+val bundleArt = tasks.register<BundleArt>("bundleArt") {
+    pictures.from(rootProject.fileTree("local-art") { include("*.gwf") })
+}
+androidComponents.onVariants { it.sources.assets?.addGeneratedSourceDirectory(bundleArt, BundleArt::assets) }
 
 dependencies {
     implementation(project(":core"))

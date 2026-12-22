@@ -15,18 +15,34 @@ enum class TempUnit {
     fun show(celsius: Double) = (if (this == CELSIUS) celsius else celsius * 9 / 5 + 32).roundToInt()
 }
 
-/** The illustration for a WMO weather code. */
-fun conditionOf(code: Int, day: Boolean) = when (code) {
-    0, 1 -> if (day) Condition.CLEAR else Condition.NIGHT
-    2 -> if (day) Condition.PARTLY else Condition.PARTLY_NIGHT
-    3 -> Condition.CLOUDY
-    45, 48 -> Condition.FOG
-    in 51..67, in 80..82 -> Condition.RAIN
-    in 71..77, 85, 86 -> Condition.SNOW
-    in 95..99 -> Condition.STORM
-    // Open-Meteo documents no other code. If one turns up, plain cloud is the least wrong.
-    else -> Condition.CLOUDY
+/**
+ * The illustration for a WMO weather code. The other values refine it, in metric units; an old saved
+ * forecast has no [cloudCover] or [windKmh].
+ */
+fun conditionOf(code: Int, day: Boolean, celsius: Double, cloudCover: Double? = null, windKmh: Double? = null) = when {
+    // Nothing falls and there is no fog, so an extreme is the bigger news.
+    code in 0..3 && celsius >= HOT_C -> Condition.HOT
+    code in 0..3 && celsius <= COLD_C -> Condition.COLD
+    code in 0..3 && windKmh != null && windKmh >= WINDY_KMH -> Condition.WINDY
+    else -> when (code) {
+        0, 1 -> if (day) Condition.CLEAR else Condition.NIGHT
+        2 -> if (day) Condition.PARTLY else Condition.PARTLY_NIGHT
+        3 -> if (cloudCover != null && cloudCover >= OVERCAST_COVER) Condition.OVERCAST else Condition.CLOUDY
+        45, 48 -> Condition.FOG
+        // Freezing drizzle and rain; checked before the rain ranges that contain them.
+        56, 57, 66, 67 -> Condition.SLEET
+        in 51..65, in 80..82 -> Condition.RAIN
+        in 71..77, 85, 86 -> Condition.SNOW
+        in 95..99 -> Condition.STORM
+        // Open-Meteo documents no other code. If one turns up, plain cloud is the least wrong.
+        else -> Condition.CLOUDY
+    }
 }
+
+private const val HOT_C = 40.0
+private const val COLD_C = -10.0
+private const val WINDY_KMH = 40.0
+private const val OVERCAST_COVER = 95.0
 
 data class Hour(val start: Long, val temp: Double, val condition: Condition)
 

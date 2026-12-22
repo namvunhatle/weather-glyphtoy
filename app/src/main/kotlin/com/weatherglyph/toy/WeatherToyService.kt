@@ -32,6 +32,7 @@ class WeatherToyService : Service() {
 
     private val store by lazy { ToyStore(this) }
     private val live by lazy { LiveWeather.get(this) }
+    private val art by lazy { ArtStore(assets) }
 
     private val session by lazy {
         ToySession(
@@ -110,6 +111,7 @@ class WeatherToyService : Service() {
         draw = draw,
         maxLed = { store.load().maxLed },
         brightnessTest = { store.load().brightnessTest },
+        art = { art[it] },
     )
 
     // To see on a phone how selection and always-on reach the toy.

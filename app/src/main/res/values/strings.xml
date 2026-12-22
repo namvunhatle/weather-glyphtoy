@@ -114,10 +114,15 @@
     <string name="night">Clear night</string>
     <string name="partly">Partly cloudy</string>
     <string name="partly_night">Partly cloudy night</string>
-    <string name="cloudy">Overcast</string>
+    <string name="cloudy">Cloudy</string>
+    <string name="overcast">Overcast</string>
     <string name="rain">Rain</string>
     <string name="storm">Thunderstorm</string>
     <string name="snow">Snow</string>
     <string name="fog">Fog</string>
+    <string name="sleet">Sleet</string>
+    <string name="windy">Windy</string>
+    <string name="hot">Extreme heat</string>
+    <string name="cold">Extreme cold</string>
     <string name="no_reading">No reading yet</string>
 </resources>

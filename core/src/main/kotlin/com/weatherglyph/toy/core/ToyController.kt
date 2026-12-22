@@ -8,8 +8,9 @@ interface Scheduler {
 }
 
 /**
- * What the toy shows and when. Selecting it animates for [ANIMATION_MS] and then holds the still
- * frame, crossfading into it over the last [FADE_MS]; nothing stays scheduled after that.
+ * What the toy shows and when. Selecting it plays an intro and then holds the still frame; nothing stays
+ * scheduled after that. A condition with [art] plays it once at its own speed and holds its last frame.
+ * Our own drawings animate for [ANIMATION_MS], crossfading into the still frame over the last [FADE_MS].
  */
 class ToyController(
     private val scheduler: Scheduler,
@@ -18,6 +19,7 @@ class ToyController(
     private val draw: (IntArray) -> Unit,
     private val maxLed: () -> Int = { Renderer.MAX_LED },
     private val brightnessTest: () -> Boolean = { false },
+    private val art: (Condition) -> Art? = { null },
 ) {
     var view = View.NOW
         private set
@@ -68,8 +70,8 @@ class ToyController(
     private fun play() {
         scheduler.cancel()
         val data = weather()
-        // Only the current reading and the "no reading" dashes move.
-        val moves = data == null || view == View.NOW
+        // Only the current reading and the "no reading" dashes move, and a one-frame picture does not.
+        val moves = data == null || view == View.NOW && artFor(data)?.frames?.size != 1
         if (brightnessTest() || !moves || !animationsEnabled()) return still()
         animating = true
         tick(scheduler.now())
@@ -77,8 +79,15 @@ class ToyController(
 
     private fun tick(startMs: Long) {
         val elapsed = scheduler.now() - startMs
-        if (elapsed >= ANIMATION_MS || brightnessTest()) return still()
         val data = weather()
+        val art = artFor(data)
+        if (elapsed >= (art?.durationMs ?: ANIMATION_MS) || brightnessTest()) return still()
+        if (art != null) {
+            val index = (elapsed / art.frameMs).toInt()
+            draw(Renderer.toLed(Renderer.frame(data, view, art = art, artFrame = index), maxLed()))
+            scheduler.post((index + 1L) * art.frameMs - elapsed) { tick(startMs) }
+            return
+        }
         val frame = Renderer.frame(data, view, Renderer.STILL_TIME + elapsed / 1000.0)
         val fade = (elapsed - (ANIMATION_MS - FADE_MS)).toFloat() / FADE_MS
         if (fade > 0) {
@@ -89,6 +98,8 @@ class ToyController(
         scheduler.post(FRAME_MS) { tick(startMs) }
     }
 
+    private fun artFor(data: Weather?) = if (view == View.NOW) data?.let { art(it.condition) } else null
+
     private fun still() {
         scheduler.cancel()
         animating = false
@@ -96,7 +107,8 @@ class ToyController(
             if (brightnessTest()) {
                 BrightnessTest.frame(testPage)
             } else {
-                Renderer.ledFrame(weather(), view, Renderer.STILL_TIME, maxLed())
+                val data = weather()
+                Renderer.ledFrame(data, view, Renderer.STILL_TIME, maxLed(), artFor(data))
             },
         )
     }

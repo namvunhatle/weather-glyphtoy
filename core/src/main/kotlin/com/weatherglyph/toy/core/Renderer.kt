@@ -51,7 +51,7 @@ object Renderer {
     private const val ARROW_UP = "001000111011111"
     private const val ARROW_DOWN = "111110111000100"
 
-    // The design has clear, partly, cloudy and rain; the other four are drawn to match.
+    // The design has clear, partly, cloudy and rain; the others are drawn to match.
     private fun mini(c: Condition) = when (c) {
         Condition.CLEAR -> "0010001110111110111000100"
         Condition.NIGHT -> "0110011000110001110101110"
@@ -59,8 +59,21 @@ object Renderer {
         Condition.CLOUDY -> "0000001110111111111100000"
         Condition.RAIN -> "0111011111000000101010100"
         Condition.STORM -> "0111011111001100110000100"
-        Condition.SNOW -> "1010101110111110111010101"
+        Condition.SNOW, Condition.COLD -> "1010101110111110111010101"
         Condition.FOG -> "1111000000111110000001111"
+        Condition.OVERCAST -> "0110011110000000011001111"
+        Condition.SLEET -> "0111011111000001010101010"
+        Condition.WINDY -> "0001011101000001111000010"
+        Condition.HOT -> "0010001100011101101101110"
+    }
+
+    /** Our own animated drawing for a condition that has none of its own. */
+    private fun drawnAs(c: Condition) = when (c) {
+        Condition.OVERCAST -> Condition.CLOUDY
+        Condition.SLEET, Condition.COLD -> Condition.SNOW
+        Condition.WINDY -> Condition.FOG
+        Condition.HOT -> Condition.CLEAR
+        else -> c
     }
 
     private class Canvas {
@@ -107,13 +120,22 @@ object Renderer {
         }
     }
 
-    /** 625 values in 0..1, row by row. [weather] is null while there is no reading yet. */
-    fun frame(weather: Weather?, view: View = View.NOW, t: Double = STILL_TIME): FloatArray {
+    /**
+     * 625 values in 0..1, row by row. [weather] is null while there is no reading yet. With [art], the now
+     * view shows its frame [artFrame] instead of our drawing at time [t].
+     */
+    fun frame(
+        weather: Weather?,
+        view: View = View.NOW,
+        t: Double = STILL_TIME,
+        art: Art? = null,
+        artFrame: Int = art?.frames?.lastIndex ?: 0,
+    ): FloatArray {
         val c = Canvas()
         when {
             weather == null -> c.noReading(t)
             view == View.NOW -> {
-                c.illustration(weather.condition, t)
+                if (art != null) c.picture(art, artFrame) else c.illustration(drawnAs(weather.condition), t)
                 c.temperature(weather.temp)
             }
             view == View.NEXT -> if (weather.next.isEmpty()) c.noReading(t) else c.next(weather.next)
@@ -125,11 +147,25 @@ object Renderer {
     }
 
     /** The frame as the SDK's setMatrixFrame(int[]) wants it: 625 brightness values in 0..[maxLed]. */
-    fun ledFrame(weather: Weather?, view: View = View.NOW, t: Double = STILL_TIME, maxLed: Int = MAX_LED): IntArray =
-        toLed(frame(weather, view, t), maxLed)
+    fun ledFrame(
+        weather: Weather?,
+        view: View = View.NOW,
+        t: Double = STILL_TIME,
+        maxLed: Int = MAX_LED,
+        art: Art? = null,
+    ): IntArray = toLed(frame(weather, view, t, art), maxLed)
 
     fun toLed(frame: FloatArray, maxLed: Int = MAX_LED) =
         IntArray(frame.size) { floor(frame[it].coerceIn(0f, 1f) * maxLed + 0.5).toInt() }
+
+    private fun Canvas.picture(art: Art, frame: Int) {
+        art.frames[frame.coerceIn(art.frames.indices)].forEachIndexed { i, byte ->
+            val value = byte.toInt() and 0xFF
+            val y = art.top + i / art.width
+            // Rows from 13 down belong to the temperature.
+            if (value > 0 && y < 13) set(6 + i % art.width, y, value / 255.0)
+        }
+    }
 
     private fun Canvas.illustration(condition: Condition, t: Double) {
         val dr = floor(sin(t * 0.9) + 0.5).toInt()
@@ -188,6 +224,8 @@ object Renderer {
                     for (k in 0 until bar.width) set(bar.x + o + k, bar.y, bar.v)
                 }
             }
+            Condition.OVERCAST, Condition.SLEET, Condition.WINDY, Condition.HOT, Condition.COLD ->
+                error("$condition is drawn as ${drawnAs(condition)}")
         }
     }
 

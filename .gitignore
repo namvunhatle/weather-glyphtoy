@@ -11,3 +11,6 @@ local.properties
 # Glyph Matrix SDK: not redistributable, fetched by scripts/fetch-glyph-sdk.sh
 app/libs/*.aar
 .kotlin/
+
+# Nothing Weather pictures: (c) Nothing, personal use only, never committed
+local-art/

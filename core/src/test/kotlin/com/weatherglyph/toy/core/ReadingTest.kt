@@ -35,19 +35,62 @@ class ReadingTest {
             Condition.PARTLY to listOf(2),
             Condition.CLOUDY to listOf(3),
             Condition.FOG to listOf(45, 48),
-            Condition.RAIN to listOf(51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82),
+            Condition.RAIN to listOf(51, 53, 55, 61, 63, 65, 80, 81, 82),
+            Condition.SLEET to listOf(56, 57, 66, 67),
             Condition.SNOW to listOf(71, 73, 75, 77, 85, 86),
             Condition.STORM to listOf(95, 96, 99),
         )
         for ((condition, codes) in expected) for (code in codes) {
-            assertEquals("day $code", condition, conditionOf(code, day = true))
+            assertEquals("day $code", condition, conditionOf(code, day = true, celsius = 20.0))
             val night = when (condition) {
                 Condition.CLEAR -> Condition.NIGHT
                 Condition.PARTLY -> Condition.PARTLY_NIGHT
                 else -> condition
             }
-            assertEquals("night $code", night, conditionOf(code, day = false))
+            assertEquals("night $code", night, conditionOf(code, day = false, celsius = 20.0))
         }
+    }
+
+    @Test
+    fun overcastNeeds95PercentCloud() {
+        fun of(cover: Double?) = conditionOf(3, day = true, celsius = 20.0, cloudCover = cover)
+        assertEquals(Condition.CLOUDY, of(null))
+        assertEquals(Condition.CLOUDY, of(94.9))
+        assertEquals(Condition.OVERCAST, of(95.0))
+        assertEquals(Condition.OVERCAST, of(100.0))
+        // Cloud cover says nothing about the other codes.
+        assertEquals(Condition.PARTLY, conditionOf(2, true, 20.0, cloudCover = 100.0))
+    }
+
+    @Test
+    fun extremesAndWindReplaceDryWeatherAtTheirLimits() {
+        fun of(code: Int, celsius: Double, wind: Double? = 0.0) = conditionOf(code, true, celsius, 100.0, wind)
+        for (code in 0..3) {
+            assertEquals(Condition.HOT, of(code, 40.0))
+            assertEquals(Condition.HOT, of(code, 45.0, 90.0))
+            assertEquals(Condition.COLD, of(code, -10.0))
+            assertEquals(Condition.COLD, of(code, -25.0, 90.0))
+            assertEquals(Condition.WINDY, of(code, 20.0, 40.0))
+            assertEquals(Condition.WINDY, of(code, 39.9, 40.0))
+            assertEquals(Condition.WINDY, of(code, -9.9, 80.0))
+            for (plain in listOf(of(code, 39.9, 39.9), of(code, -9.9, 39.9), of(code, 20.0, null))) {
+                assertTrue("$code $plain", plain !in listOf(Condition.HOT, Condition.COLD, Condition.WINDY))
+            }
+        }
+        // Night too.
+        assertEquals(Condition.HOT, conditionOf(0, false, 41.0))
+        // Anything falling, and fog, stays what it is.
+        for (code in listOf(45, 48, 51, 56, 61, 66, 71, 80, 85, 95)) {
+            val mild = of(code, 20.0)
+            for (other in listOf(of(code, 45.0, 90.0), of(code, -30.0, 90.0))) assertEquals("$code", mild, other)
+        }
+    }
+
+    @Test
+    fun rulesUseCelsiusWhateverTheUnitShown() {
+        val hot = reading.copy(temp = 40.0, condition = conditionOf(0, true, 40.0))
+        assertEquals(Condition.HOT, hot.weather(fetched, TempUnit.FAHRENHEIT).condition)
+        assertEquals(Condition.CLEAR, conditionOf(0, true, 39.0))
     }
 
     @Test

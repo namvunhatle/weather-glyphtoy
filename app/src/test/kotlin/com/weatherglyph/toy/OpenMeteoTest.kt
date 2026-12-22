@@ -5,6 +5,8 @@ import com.weatherglyph.toy.core.Condition
 import com.weatherglyph.toy.core.Forecast
 import com.weatherglyph.toy.core.Place
 import com.weatherglyph.toy.core.TempUnit
+import org.json.JSONArray
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
@@ -50,6 +52,34 @@ class OpenMeteoTest {
             listOf(Condition.NIGHT, Condition.CLEAR, Condition.CLEAR),
             weather("tokyo", "2026-12-23T05:30:00+09:00").next.map { it.condition },
         )
+    }
+
+    /** The saved answers are from before cloud cover and wind were requested, like one saved by 0.3.2. */
+    @Test
+    fun cloudCoverAndWindRefineNowAndEachHour() {
+        assertTrue("cloud_cover" !in saved("tokyo"))
+        val plain = parseReading(saved("tokyo"), 0)!!
+        assertTrue(plain.hours.none { it.condition == Condition.OVERCAST || it.condition == Condition.WINDY })
+
+        val json = JSONObject(saved("tokyo"))
+        json.getJSONObject("current").put("weather_code", 3).put("cloud_cover", 95).put("wind_speed_10m", 12.0)
+        val hourly = json.getJSONObject("hourly")
+        val count = hourly.getJSONArray("time").length()
+        hourly.put("weather_code", JSONArray(List(count) { 3 }))
+        // Hour 0 is windy, hour 1 overcast, hour 2 cloudy, hour 3 has no values.
+        hourly.put("cloud_cover", JSONArray(listOf(0, 100, 94) + JSONObject.NULL + List(count - 4) { 0 }))
+        hourly.put("wind_speed_10m", JSONArray(listOf(40.0, 39.9, 0) + JSONObject.NULL + List(count - 4) { 0 }))
+        val reading = parseReading(json.toString(), 0)!!
+        assertEquals(Condition.OVERCAST, reading.condition)
+        assertEquals(count, reading.hours.size)
+        assertEquals(
+            listOf(Condition.WINDY, Condition.OVERCAST, Condition.CLOUDY, Condition.CLOUDY),
+            reading.hours.take(4).map { it.condition },
+        )
+        json.getJSONObject("current").put("wind_speed_10m", 40.0)
+        assertEquals(Condition.WINDY, parseReading(json.toString(), 0)!!.condition)
+        json.getJSONObject("current").put("temperature_2m", -10.0)
+        assertEquals(Condition.COLD, parseReading(json.toString(), 0)!!.condition)
     }
 
     @Test
@@ -134,7 +164,8 @@ class OpenMeteoTest {
         val lines = request.lines()
         assertEquals(
             "GET /v1/forecast?latitude=35.7&longitude=139.8" +
-                "&current=temperature_2m,weather_code,is_day&hourly=temperature_2m,weather_code,is_day" +
+                "&current=temperature_2m,weather_code,is_day,cloud_cover,wind_speed_10m" +
+                "&hourly=temperature_2m,weather_code,is_day,cloud_cover,wind_speed_10m&wind_speed_unit=kmh" +
                 "&daily=temperature_2m_max,temperature_2m_min&timezone=auto&timeformat=unixtime&forecast_days=3 HTTP/1.1",
             lines[0],
         )

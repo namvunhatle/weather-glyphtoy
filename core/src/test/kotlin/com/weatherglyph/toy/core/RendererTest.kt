@@ -14,6 +14,32 @@ class RendererTest {
         Forecast(Condition.RAIN, 24), Forecast(Condition.CLOUDY, 23), Forecast(Condition.PARTLY, 25),
     )
 
+    private val borrowed = mapOf(
+        Condition.OVERCAST to Condition.CLOUDY, Condition.SLEET to Condition.SNOW, Condition.WINDY to Condition.FOG,
+        Condition.HOT to Condition.CLEAR, Condition.COLD to Condition.SNOW,
+    )
+
+    @Test
+    fun newConditionsBorrowOurDrawings() {
+        for ((condition, drawing) in borrowed) for (t in listOf(0.0, 0.35, 1.3)) {
+            assertArrayEquals("$condition", Renderer.frame(weather(drawing), t = t), Renderer.frame(weather(condition), t = t), 0f)
+        }
+    }
+
+    @Test
+    fun newForecastIconsAreAsSpecified() {
+        val icons = mapOf(
+            Condition.OVERCAST to "0110011110000000011001111", Condition.SLEET to "0111011111000001010101010",
+            Condition.WINDY to "0001011101000001111000010", Condition.HOT to "0010001100011101101101110",
+            Condition.COLD to "1010101110111110111010101",
+        )
+        for ((condition, bits) in icons) {
+            val frame = Renderer.frame(weather().copy(next = listOf(Forecast(condition, 24))), View.NEXT)
+            val drawn = (0 until 25).joinToString("") { if (frame[(3 + it / 5) * 25 + 5 + it % 5] > 0) "1" else "0" }
+            assertEquals("$condition", bits, drawn)
+        }
+    }
+
     private fun weather(condition: Condition = Condition.RAIN, temp: Int = 24, old: Boolean = false) =
         Weather(condition, temp, hours, high = 28, low = 21, old = old)
 
@@ -36,7 +62,8 @@ class RendererTest {
             covered += "$v $c"
         }
         // The design has no partly cloudy night; partlyCloudyNight() below covers it.
-        (Condition.entries - Condition.PARTLY_NIGHT).forEach { assertTrue("no fixture for $it", "now ${it.name.lowercase()}" in covered) }
+        // The design only has these; the later conditions borrow their drawings.
+        (Condition.entries - Condition.PARTLY_NIGHT - borrowed.keys).forEach { assertTrue("no fixture for $it", "now ${it.name.lowercase()}" in covered) }
         listOf("none -", "next -", "hilo -").forEach { assertTrue("no fixture for $it", it in covered) }
     }
 
@@ -122,7 +149,8 @@ class RendererTest {
             Renderer.frame(weather().copy(next = List(3) { Forecast(c, 24) }), View.NEXT).toList()
         }
         assertEquals(icons[Condition.PARTLY], icons[Condition.PARTLY_NIGHT])
-        assertEquals(Condition.entries.size - 1, icons.values.toSet().size)
+        assertEquals(icons[Condition.SNOW], icons[Condition.COLD])
+        assertEquals(Condition.entries.size - 2, icons.values.toSet().size)
     }
 
     /** Same cloud and drift as by day; where the cloud is not, a dim moon instead of the sun. */

@@ -38,6 +38,20 @@ The tests do not use the internet. To also make one real request, for the centre
 LIVE_API=1 ./gradlew :app:testDebugUnitTest --rerun
 ```
 
+## Weather pictures (`local-art/`)
+
+The toy can show Nothing Weather's own dot pictures. They are Nothing's copyright, so they are not in this repository: put them in `local-art/` (gitignored) and they are bundled into the APK. Without the folder, or for a file that is missing or damaged, the toy draws its own animation. An APK built with them is for personal use only; do not share it.
+
+Files: `clearday`, `clearnight`, `partlycloudy`, `cloudynight`, `cloudy`, `overcast`, `fog`, `rainy`, `thunderstorm`, `sleet`, `snow`, `windy`, `extremeheat`, `extremecold`, each `<name>.gwf`: `GWF2`, width and height (1 byte each), frame count and milliseconds per frame (2 bytes each, big-endian), then one brightness byte per pixel per frame.
+
+A picture plays once when the toy is selected and then holds its last frame, which is also what always-on shows. The app's own screens still use our drawings.
+
+## Weather states
+
+- **Sleet:** freezing drizzle or freezing rain (WMO 56, 57, 66, 67).
+- **Overcast:** code 3 with at least 95% cloud cover; below that it is cloudy.
+- **Extreme heat, extreme cold, windy:** only when nothing falls and there is no fog (codes 0 to 3): 40 °C or more, −10 °C or less, otherwise wind of 40 km/h or more.
+
 ## Live weather
 
 - **When it updates:** about every 30 minutes in the background, and when the toy is selected or gets an always-on tick with a reading older than 30 minutes. After a failure the toy and the background job wait 2, 4, 8, 16 and then 30 minutes.
