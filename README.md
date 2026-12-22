@@ -8,10 +8,10 @@ The approved design is `design/weather-glyph-ui-v1.html`.
 
 | Part | State |
 |:--|:--|
-| Glyph Toy (now, next 3 hours, high and low, always-on) | Built, not yet tried on a phone |
+| Glyph Toy (now, next 3 hours, high and low, always-on) | Built |
 | Sample weather picker and brightness test (Settings, Test tools; debug builds) | Built |
-| Live weather for the approximate location, updated in the background | Built, not yet tried on a phone |
-| App screens: setup, Home, Settings | Built, not yet tried on a phone |
+| Live weather for the approximate location, updated in the background | Built |
+| App screens: setup, Home, Settings | Built |
 
 ## Build
 
@@ -55,3 +55,7 @@ The SDK belongs to Nothing and is not part of this repository. Its [licence](htt
 ## Font
 
 The app bundles [Geist](https://github.com/vercel/geist-font) under the SIL Open Font License 1.1 (`app/src/main/assets/licenses/Geist-OFL.txt`).
+
+## Licence
+
+Our code is under the [MIT licence](LICENSE). It does not cover the Glyph Matrix SDK or the font, see above. This project is not made or endorsed by Nothing.

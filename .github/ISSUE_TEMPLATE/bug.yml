@@ -1,0 +1,28 @@
+name: Bug report
+description: Something does not work as documented.
+title: "[bug] "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: What happens
+      description: The symptom, what you expected, and how often it happens. Please leave out your exact location.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. ...
+        2. ...
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Phone, Nothing OS version and app version
+      placeholder: "Nothing Phone (3), Nothing OS 4.0, app 0.4.0"
+    validations:
+      required: true

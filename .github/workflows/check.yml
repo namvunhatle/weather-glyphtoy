@@ -1,0 +1,33 @@
+name: check
+
+# The only workflow. Skips changes that only touch documents or the design, and a newer push cancels an older run.
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["**.md", "design/**", ".github/ISSUE_TEMPLATE/**", "LICENSE"]
+  pull_request:
+    paths-ignore: ["**.md", "design/**", ".github/ISSUE_TEMPLATE/**", "LICENSE"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Get the Glyph Matrix SDK
+        run: ./scripts/fetch-glyph-sdk.sh
+      - name: Test, lint and build
+        run: ./gradlew test lint assembleDebug
