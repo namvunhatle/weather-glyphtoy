@@ -2,6 +2,10 @@
 
 A Glyph Toy for the Nothing Phone (3): an illustration of the current weather with the temperature below it.
 
+![The toy on the round Glyph Matrix: clear, rain, snow, the next 3 hours, and high and low](design/toy-preview.svg)
+
+These are the drawings, not photos. A long press moves from now to the next 3 hours, then to high and low.
+
 The approved design is `design/weather-glyph-ui-v1.html`.
 
 ## Status
