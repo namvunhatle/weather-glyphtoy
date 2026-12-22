@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Weather Glyph Toy interface, v1</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap">
+<style>
+*{box-sizing:border-box}
+body{margin:0;font:400 16px/24px Geist,var(--font-sans,system-ui),sans-serif;background:var(--background,#fff);color:var(--foreground,#171717)}
+h1,h2,h3,p{margin:0}
+h2{font-size:24px;line-height:32px;font-weight:600;letter-spacing:-.01em;text-wrap:balance}
+section{padding:0 0 56px}
+.lead{color:var(--muted-foreground,#666);margin:4px 0 24px;max-width:60ch}
+canvas{display:block;width:100%;aspect-ratio:1}
+button,input{font:inherit}
+button{cursor:pointer;padding:0 16px}
+:focus-visible{outline:2px solid var(--ring,#2563eb);outline-offset:2px}
+.play{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:32px;align-items:center}
+.back{background:#101011;border-radius:32px;padding:24px;color:#f4f4f2}
+.back canvas{border-radius:50%;background:#050505}
+.press{width:100%;margin-top:16px;min-height:48px;border-radius:24px;border:1px solid #6b6b70;background:transparent;color:#f4f4f2;transition:transform .15s ease-out}
+.press:active{transform:scale(.97)}
+fieldset{border:0;padding:0;margin:0 0 24px;min-width:0}
+legend,.lab{font-size:14px;line-height:20px;color:var(--muted-foreground,#666);padding:0;margin-bottom:8px;display:flex;justify-content:space-between;width:100%}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips button{min-height:44px;padding:8px 16px;border-radius:24px;border:1px solid var(--border,#ddd);background:transparent;color:inherit;font-size:14px;line-height:20px}
+.chips button[aria-pressed=true]{background:var(--primary,#171717);color:var(--primary-foreground,#fff);border-color:var(--primary,#171717)}
+input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--primary,#171717)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(152px,1fr));gap:24px 16px}
+.grid canvas{background:#050505;border-radius:50%}
+.grid h3{font-size:16px;line-height:24px;font-weight:500;margin-top:12px}
+.grid p{font-size:14px;line-height:20px;color:var(--muted-foreground,#666)}
+.phones{display:grid;grid-template-columns:repeat(auto-fill,minmax(284px,1fr));gap:40px 24px}
+.phones figure{margin:0;max-width:360px;width:100%}
+figcaption{font-size:14px;line-height:20px;color:var(--muted-foreground,#666);margin-top:12px}
+.ph{background:#0c0c0d;color:#f4f4f2;border-radius:36px;padding:16px 20px 20px;min-height:680px;display:flex;flex-direction:column;border:1px solid #303033}
+.st{display:flex;justify-content:space-between;font-size:14px;line-height:20px;color:#b0b0b5;margin-bottom:24px}
+.ph h3{font-size:24px;line-height:32px;font-weight:600;letter-spacing:-.01em;text-wrap:balance}
+.ph .sub{color:#b0b0b5;margin-top:8px}
+.ph .sm{font-size:14px;line-height:20px;color:#b0b0b5}
+.end{margin-top:auto;padding-top:24px}
+.cta,.ghost{display:block;width:100%;min-height:52px;border-radius:28px;border:0;font-weight:600;background:#f4f4f2;color:#0c0c0d}
+.ghost{background:transparent;color:#f4f4f2;font-weight:500;margin-top:4px}
+.round{background:#000;border-radius:50%}
+.opt{display:grid;grid-template-columns:24px 1fr;gap:12px;padding:16px;border-radius:20px;border:1px solid #3a3a3e;margin-top:12px}
+.opt.on{border-color:#f4f4f2;background:#1a1a1c}
+.dot{width:20px;height:20px;border-radius:50%;border:2px solid #8a8a90;margin-top:0}
+.on .dot{border:6px solid #f4f4f2}
+.opt b,.row b{font-weight:500;display:block}
+.row{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:16px 0;border-top:1px solid #29292c}
+.row:not(.row+.row){border-top:0}
+.val{color:#b0b0b5;white-space:nowrap}
+.sw{flex:none;width:48px;height:28px;border-radius:16px;background:#f4f4f2;position:relative}
+.sw::after{content:"";position:absolute;right:4px;top:4px;width:20px;height:20px;border-radius:50%;background:#0c0c0d}
+.small{flex:none;min-height:44px;padding:8px 16px;border-radius:24px;border:0;background:#f4f4f2;color:#0c0c0d;font-size:14px;line-height:20px;font-weight:600}
+.done{font-size:14px;line-height:20px;color:#b0b0b5}
+.hours{display:grid;grid-template-columns:repeat(4,1fr);text-align:center;gap:8px;padding:16px 8px;background:#1a1a1c;border-radius:20px;margin-top:20px}
+.hours canvas{width:32px;margin:8px auto}
+.hours span{display:block;font-size:14px;line-height:20px;color:#b0b0b5}
+.hours strong{font-weight:500}
+.views{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:12px;text-align:center}
+.note{background:#1a1a1c;border-radius:20px;padding:16px;margin-top:20px}
+.note b{font-weight:600}
+.red{display:inline-block;width:8px;height:8px;border-radius:50%;background:#ff4a4a;margin-right:8px}
+@media(max-width:560px){.play{grid-template-columns:1fr}.back{max-width:360px}}
+</style></head><body>
+
+<section><h2>Try the toy</h2><p class="lead">This is the 25×25 matrix on the back of the phone. Long press moves through now, the next 3 hours, and today’s high and low.</p>
+<div class="play"><div class="back"><canvas id="hero" role="img" aria-label="Live preview of the Glyph Matrix"></canvas><button class="press" id="press">Long press: now</button></div>
+<div><fieldset><legend>Weather</legend><div class="chips" id="conds"></div></fieldset>
+<label class="lab" for="temp"><span>Temperature</span><span id="tv">24°C</span></label><input type="range" id="temp" min="-20" max="45" value="24">
+<fieldset style="margin:16px 0 0"><legend>Display</legend><div class="chips"><button id="unit" aria-pressed="false">Fahrenheit</button><button id="aod" aria-pressed="false">Always-on</button><button id="old" aria-pressed="false">Old data</button></div></fieldset></div></div></section>
+
+<section><h2>Eight illustrations</h2><p class="lead">They move for a moment when you select the toy, then hold still. Always-on shows the still frame.</p><div class="grid" id="set"></div></section>
+<section><h2>Every other state</h2><p class="lead">What the matrix shows beyond a normal reading.</p><div class="grid" id="states"></div></section>
+
+<section style="padding-bottom:8px"><h2>The phone app</h2><p class="lead">You open it to set up, and rarely after that.</p><div class="phones">
+
+<figure><div class="ph"><div class="st"><span>9:41</span><span>86%</span></div><canvas class="round" data-c="partly" data-t="24" role="img" aria-label="Partly cloudy, 24 degrees"></canvas><div class="end"><h3>The weather, on the back of your phone</h3><p class="sub">Turn it over to see the sky and the temperature where you are.</p><div style="height:24px"></div><button class="cta">Set up</button></div></div><figcaption>1. Welcome</figcaption></figure>
+
+<figure><div class="ph"><div class="st"><span>9:41</span><span>86%</span></div><h3>Where should it show weather for?</h3><div style="height:12px"></div>
+<div class="opt on"><span class="dot"></span><div><b>Follow me</b><span class="sm">Uses your approximate location, including when the app is closed.</span></div></div>
+<div class="opt"><span class="dot"></span><div><b>One city</b><span class="sm">Pick a place. No location access needed.</span></div></div>
+<div class="note sm">Android asks twice. Choose “While using the app” first, then “Allow all the time” so the toy can update by itself.</div>
+<div class="end"><p class="sm" style="margin-bottom:16px">Your approximate location is sent to Open-Meteo to get the forecast.</p><button class="cta">Allow location</button></div></div><figcaption>2. Location</figcaption></figure>
+
+<figure><div class="ph"><div class="st"><span>9:41</span><span>86%</span></div><h3>Put it on the Glyph Matrix</h3><div style="height:12px"></div>
+<div class="row"><div><b>Add to Glyph Toys</b><span class="sm">Reach it with the Glyph Button.</span></div><span class="done">Added</span></div>
+<div class="row"><div><b>Show it always-on</b><span class="sm">Pick it as your always-on toy.</span></div><button class="small">Open</button></div>
+<div class="row"><div><b>Allow background updates</b><span class="sm">Turn off battery optimization so readings stay current.</span></div><button class="small">Open</button></div>
+<div class="end"><button class="cta">Finish</button><button class="ghost">Do the rest later</button></div></div><figcaption>3. Turn it on</figcaption></figure>
+
+<figure><div class="ph"><div class="st"><span>9:41</span><span>86%</span></div><h3>Your area</h3><p class="sm">Updated 12 min ago</p><canvas class="round" style="width:76%;margin:16px auto 0" data-c="rain" data-t="24" role="img" aria-label="Rain, 24 degrees"></canvas>
+<div class="hours" id="hours"></div><p class="sm" style="margin-top:20px">Long press shows</p><div class="views"><div><canvas class="round" data-c="rain" data-t="24" data-still="1"></canvas><span class="sm">Now</span></div><div><canvas class="round" data-v="next" data-still="1"></canvas><span class="sm">Next 3 h</span></div><div><canvas class="round" data-v="hilo" data-still="1"></canvas><span class="sm">High, low</span></div></div></div><figcaption>4. Home, mirroring the matrix</figcaption></figure>
+
+<figure><div class="ph"><div class="st"><span>9:41</span><span>86%</span></div><h3>Settings</h3><div style="height:12px"></div>
+<div class="row"><b>Location</b><span class="val">Follow me</span></div><div class="row"><b>Temperature</b><span class="val">Celsius</span></div><div class="row"><b>Update every</b><span class="val">30 min</span></div>
+<div class="row"><div><b>Animate when selected</b><span class="sm">Always-on stays still.</span></div><span class="sw" role="img" aria-label="On"></span></div>
+<div class="row"><div><b>Dim old readings</b><span class="sm">After 2 hours without an update.</span></div><span class="sw" role="img" aria-label="On"></span></div>
+<div class="row"><b>Glyph Toys</b><span class="val">Open</span></div><p class="end sm">Weather data by Open-Meteo.com, CC BY 4.0</p></div><figcaption>5. Settings</figcaption></figure>
+
+<figure><div class="ph"><div class="st"><span>9:41</span><span>86%</span></div><h3>Your area</h3><p class="sm"><span class="red"></span>Last updated 3 h ago</p><canvas class="round" style="width:76%;margin:16px auto 0" data-c="cloudy" data-t="22" data-old="1" role="img" aria-label="Old reading, overcast, 22 degrees"></canvas>
+<div class="note"><b>Weather isn’t updating</b><p class="sm" style="margin-top:4px">Android is holding back background updates. The toy shows your last reading, dimmed, until this is fixed.</p></div><div class="end"><button class="cta">Allow background updates</button><button class="ghost">Update now</button></div></div><figcaption>6. When updates stop</figcaption></figure>
+</div></section>
+
+<script>
+const W=[7,11,15,17,19,21,21,23,23,25,25,25,25,25,25,25,23,23,21,21,19,17,15,11,7],inC=(x,y)=>y>=0&&y<25&&Math.abs(x-12)<=(W[y]-1)/2;
+const D5={0:"0111010001100011000110001100010111 0".replace(' ',''),1:"010110010010010010111",2:"01110100010000100110010001000011111",3:"01110100010000100110000011000101110",4:"00010001100101010010111110001000010",5:"11111100001111000001000011000101110",6:"00110010001000011110100011000101110",7:"11111000010001000100010000100001000",8:"01110100011000101110100011000101110",9:"01110100011000101111000010001001100"};
+const D3={0:"111101101101111",1:"010110010010111",2:"111001111100111",3:"111001111001111",4:"101101111001001",5:"111100111001111",6:"111100111101111",7:"111001001010010",8:"111101111101111",9:"111101111001111",'-':"000000111000000"};
+const MINI={clear:"0010001110111110111000100",partly:"0001100110011101111100000",cloudy:"0000001110111111111100000",rain:"0111011111000000101010100"};
+const C=[['clear','Clear day','Rays pulse',24],['night','Clear night','Stars twinkle',19],['partly','Partly cloudy','Cloud drifts',26],['cloudy','Overcast','Two layers drift',22],['rain','Rain','Drops fall',24],['storm','Thunderstorm','Bolt flashes',25],['snow','Snow','Flakes float',-3],['fog','Fog','Bars slide',11]];
+function frame(s,t){
+ const b=new Float32Array(625),set=(x,y,v)=>{x=Math.round(x);y=Math.round(y);if(inC(x,y))b[y*25+x]=v};
+ const bmp=(str,w,x0,y0,v)=>{for(let i=0;i<str.length;i++)if(str[i]==='1')set(x0+i%w,y0+(i/w|0),v)};
+ const disc=(cx,cy,r,v)=>{for(let y=0;y<25;y++)for(let x=0;x<25;x++)if(Math.hypot(x-cx,y-cy)<=r)set(x,y,v)};
+ const cloud=(cx,cy,hi,lo,gap)=>{const P=[[-3.4,1,2.5],[.4,-.6,3.3],[4,1,2.5]];for(const g of gap?[1,0]:[0])for(let y=0;y<14;y++)for(let x=0;x<25;x++)if(y<=cy+2+g&&P.some(p=>Math.hypot(x-cx-p[0],y-cy-p[1])<=p[2]+g))set(x,y,g?0:(y>=cy+1?lo:hi))};
+ const sun=(cx,cy,r,v,p)=>{disc(cx,cy,r,v);for(let i=0;i<8;i++){const a=i*Math.PI/4,k=1,q=.45+.4*Math.sin(p+i%2*Math.PI);for(const d of [r+2,r+3])set(cx+Math.cos(a)*d*k,cy+Math.sin(a)*d*k,v*Math.max(.25,q))}};
+ const v=s.v||'now';
+ if(v==='now'||v==='none'){
+  const c=v==='none'?'':s.c,dr=Math.round(Math.sin(t*.9));
+  if(c==='clear')sun(12,6,2.3,1,t*2.4+.9);
+  if(c==='night'){for(let y=1;y<13;y++)for(let x=5;x<19;x++)if(Math.hypot(x-11,y-7)<=4.6&&Math.hypot(x-13.4,y-5.4)>4)set(x,y,1);set(17,4,.55+.4*Math.sin(t*3+1));set(15,8,.5+.4*Math.sin(t*2.3+2.5))}
+  if(c==='partly'){sun(15,5,2.3,.5,t*2+.9);cloud(10+dr,9,1,.7,1)}
+  if(c==='cloudy'){cloud(15-dr,5,.32,.22);cloud(10+dr,9,1,.7,1)}
+  if(c==='rain'||c==='storm'||c==='snow')cloud(12,4,c==='storm'?.6:1,c==='storm'?.4:.7);
+  if(c==='rain')[[8,0],[11,2.4],[14,.9],[17,3.2],[9,3.4],[15,1.7]].forEach(([x,p])=>{const k=(t*7+p)%5,y=8+Math.floor(k);for(let j=0;j<2;j++)if(y-j>=8&&y-j<=12)set(x-Math.floor((y-j-8)/2),y-j,j?.35:.8)});
+  if(c==='snow')[[8,0],[11,2.6],[14,1.2],[17,3.6]].forEach(([x,p],i)=>{const k=(t*1.6+p)%5;set(x+(Math.sin(t*1.5+i)>.3?1:0),8+Math.floor(k),.85)});
+  if(c==='storm'){const f=t%2.4,on=f<.12||(f>.22&&f<.9);bmp('001100110011111001100110001000',5,10,7,on?1:.5)}
+  if(c==='fog')[[2,8,9,.35],[4,6,13,.6],[6,5,11,1],[8,8,12,.7],[10,6,10,.4]].forEach(([y,x,w,q],i)=>{const o=Math.round(Math.sin(t*.8+i*1.3)*2);for(let k=0;k<w;k++)set(x+o+k,y,q)});
+  if(v==='none'){const q=.55+.35*Math.sin(t*2);for(const x of[6,7,8,9,12,13,14,15])set(x,12,q);bmp("111101111",3,17,8,q)}
+  else{const n=Math.abs(s.t)+'';let w=4+(s.t<0?4:0);for(const d of n)w+=d==='1'?4:6;w-=1;let x=Math.floor((25-w)/2)+(w<18?1:0);if(s.t<0){bmp('111',3,x,17,1);x+=4}for(const d of n){const g=d==='1'?3:5;bmp(D5[d],g,x,14,1);x+=g+1}bmp("111101111",3,x,14,.7)}
+ }
+ if(v==='next')[['rain',24],['cloudy',23],['partly',25]].forEach(([c,d],i)=>{const y=3+i*7,q=[1,.7,.45][i];bmp(MINI[c],5,5,y,q);[...(d+'')].forEach((ch,j)=>bmp(D3[ch],3,13+j*4,y,q))});
+ if(v==='hilo'){bmp("0010001110111 11".replace(' ',''),5,3,6,1);bmp("111110111000100",5,3,16,.5);[...'28'].forEach((d,i)=>bmp(D5[d],5,10+i*6,4,1));[...'21'].forEach((d,i)=>bmp(D5[d],d==='1'?3:5,10+i*6,14,.5))}
+ if(s.old)for(let i=0;i<625;i++)b[i]*=.36;
+ return b}
+const S=new Map,still=matchMedia('(prefers-reduced-motion: reduce)'),vis=new Set,io=new IntersectionObserver(e=>e.forEach(x=>{x.isIntersecting?vis.add(x.target):vis.delete(x.target)}));
+function paint(cv,s,t){const px=Math.round(cv.clientWidth*(devicePixelRatio||1));if(!px)return;if(cv.width!==px)cv.width=cv.height=px;const g=cv.getContext('2d'),pad=px*.05,u=(px-2*pad)/25;g.clearRect(0,0,px,px);
+ if(s.mini){const u5=px/5;g.fillStyle='#f4f4f2';[...MINI[s.mini]].forEach((c,i)=>{if(c==='1'){g.beginPath();g.arc((i%5+.5)*u5,((i/5|0)+.5)*u5,u5*.4,0,7);g.fill()}});return}
+ const b=frame(s,t);for(let y=0;y<25;y++)for(let x=0;x<25;x++)if(inC(x,y)){const v=b[y*25+x],l=Math.round(30+v*222);g.fillStyle=`rgb(${l},${l},${l-(v>0?4:0)})`;g.beginPath();g.arc(pad+(x+.5)*u,pad+(y+.5)*u,u*.4,0,7);g.fill()}}
+function reg(cv,s){S.set(cv,s);io.observe(cv);vis.add(cv)}
+const add=(p,s,n,d)=>{const e=document.createElement('div');e.innerHTML=`<canvas role="img" aria-label="${n}"></canvas><h3>${n}</h3><p>${d}</p>`;document.getElementById(p).append(e);reg(e.firstChild,s)};
+C.forEach(([c,n,d,t])=>add('set',{c,t},n,d));
+[[{v:'next'},'Next 3 hours','Top is soonest and brightest'],[{v:'hilo'},'High and low','High is bright, low is dim'],[{c:'cloudy',t:22,old:1,still:1},'Old reading','Dims after 2 hours'],[{v:'none'},'No reading yet','Dashes breathe while it loads'],[{c:'snow',t:-12},'Below zero','Minus sign fits'],[{c:'clear',t:104},'Fahrenheit, 100 and up','Narrow 1 keeps it inside']].forEach(([s,n,d])=>add('states',s,n,d));
+document.querySelectorAll('canvas[data-c],canvas[data-v]').forEach(cv=>{const d=cv.dataset;reg(cv,{c:d.c,t:+d.t,v:d.v,old:d.old,still:d.still||d.old})});
+[['Now','rain',24],['10:00','rain',24],['11:00','cloudy',23],['12:00','partly',25]].forEach(([h,c,t])=>{const e=document.createElement('div');e.innerHTML=`<span>${h}</span><canvas role="img" aria-label="${c}"></canvas><strong>${t}°</strong>`;hours.append(e);reg(e.children[1],{mini:c,still:1})});
+const H={c:'rain',t:24,v:'now'},$=i=>document.getElementById(i);let F=false,dirty=true;reg($('hero'),H);
+function temp(){const c=+$('temp').value;H.t=F?Math.round(c*1.8+32):c;$('tv').textContent=H.t+(F?'°F':'°C');dirty=true}
+$('temp').oninput=()=>{temp();view('now')};
+C.forEach(([c,n])=>{const b=document.createElement('button');b.textContent=n;b.setAttribute('aria-pressed',c===H.c);b.onclick=()=>{H.c=c;[...$('conds').children].forEach(x=>x.setAttribute('aria-pressed',x===b));view('now')};$('conds').append(b)});
+const N={now:'now',next:'next 3 hours',hilo:'high and low'};function view(v){H.v=v;$('press').textContent='Long press: '+N[v];dirty=true}
+$('press').onclick=()=>view({now:'next',next:'hilo',hilo:'now'}[H.v]);
+const tog=(i,f)=>$(i).onclick=e=>{const on=e.currentTarget.getAttribute('aria-pressed')!=='true';e.currentTarget.setAttribute('aria-pressed',on);f(on);dirty=true};
+tog('unit',o=>{F=o;temp()});tog('aod',o=>H.still=o);tog('old',o=>H.old=o);
+addEventListener('resize',()=>dirty=true);
+let last=0;function loop(n){if(dirty||n-last>66){const all=dirty;dirty=false;last=n;for(const[cv,s]of S)if(all||(vis.has(cv)&&!s.still&&!still.matches))paint(cv,s,s.still||still.matches?.35:n/1000)}requestAnimationFrame(loop)}requestAnimationFrame(loop);
+</script></body></html>
