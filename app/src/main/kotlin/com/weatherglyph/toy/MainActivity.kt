@@ -75,8 +75,8 @@ class MainActivity : ComponentActivity() {
         live.store.deniedForGood = !allowed &&
             (live.store.deniedForGood || refusedForGood(rationaleBefore, rationale()))
         if (allowed) {
-            // A saved city stays until "Done" or "Continue".
-            if (live.store.city == null) commitFollow()
+            // On the Location screen a saved city stays until "Done" or "Continue". The first screen's button settles it.
+            if (live.store.city == null || stack.last() == Screen.WELCOME) commitFollow()
         }
         // The first screen only asks. What comes of it, and the second question, is on the Location screen.
         if (stack.last() == Screen.WELCOME) afterAllowing(allowed)
@@ -94,7 +94,9 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge(bars, bars)
         rationaleBefore = savedInstanceState?.getBoolean(RATIONALE) ?: false
         fixing = savedInstanceState?.getBoolean(FIXING) ?: false
-        stack = savedInstanceState?.getStringArrayList(STACK)?.map(Screen::valueOf)
+        stack = savedInstanceState?.getStringArrayList(STACK)
+            // A stack saved by an older version may name a screen that is gone.
+            ?.mapNotNull { name -> Screen.entries.firstOrNull { it.name == name } }?.ifEmpty { null }
             ?: startStack(live.store.onboarded)
         read()
         if (live.store.onboarded && store.load().live) startLive()

@@ -1,6 +1,9 @@
 package com.weatherglyph.toy
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertWidthIsAtLeast
@@ -14,6 +17,10 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.weatherglyph.toy.core.Art
 import com.weatherglyph.toy.core.Condition
 import com.weatherglyph.toy.core.HOUR_MS
@@ -183,6 +190,27 @@ class HomeTest {
         assertArrayEquals(Renderer.toLed(Renderer.frame(weather, art = art, artFrame = 0)), frame)
         compose.mainClock.advanceTimeBy(1000)
         assertArrayEquals(Renderer.ledFrame(weather, art = art), frame)
+    }
+
+    @Test
+    fun `the matrix keeps its view when the app comes back`() {
+        val owner = object : LifecycleOwner {
+            override val lifecycle = LifecycleRegistry(this)
+        }
+        compose.runOnUiThread { owner.lifecycle.currentState = Lifecycle.State.RESUMED }
+        var view by mutableStateOf(View.NOW)
+        var frame = IntArray(0)
+        compose.setContent {
+            CompositionLocalProvider(LocalLifecycleOwner provides owner) { frame = toyFrame(weather, view, false) }
+        }
+        view = View.HILO
+        compose.waitForIdle()
+        assertArrayEquals(Renderer.ledFrame(weather, View.HILO), frame)
+        compose.runOnUiThread { owner.lifecycle.currentState = Lifecycle.State.CREATED }
+        compose.waitForIdle()
+        compose.runOnUiThread { owner.lifecycle.currentState = Lifecycle.State.RESUMED }
+        compose.waitForIdle()
+        assertArrayEquals(Renderer.ledFrame(weather, View.HILO), frame)
     }
 
     @Test

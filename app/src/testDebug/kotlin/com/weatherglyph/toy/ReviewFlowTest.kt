@@ -117,6 +117,18 @@ class ReviewFlowTest {
     }
 
     @Test
+    fun `allowing location on the first screen replaces a city picked before`() {
+        live.store.onboarded = false
+        live.store.city = City("Hanoi", 210, 1058)
+        ActivityScenario.launch(MainActivity::class.java).use {
+            it.answer("Use current location", granted = true, rationaleAfter = false)
+            assertEquals(null, live.store.city)
+            compose.onNodeWithText("Search").assertDoesNotExist()
+            shows("Not now")
+        }
+    }
+
+    @Test
     fun `6 the search field reads out what was typed`() {
         ActivityScenario.launch(MainActivity::class.java).use {
             toLocation()

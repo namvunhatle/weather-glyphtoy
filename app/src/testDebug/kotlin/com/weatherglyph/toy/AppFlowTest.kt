@@ -110,6 +110,16 @@ class AppFlowTest {
     }
 
     @Test
+    fun `a screen that no longer exists is left out of a saved stack`() {
+        live.store.onboarded = true
+        val saved = android.os.Bundle().apply { putStringArrayList("stack", arrayListOf("HOME", "SETTINGS")) }
+        org.robolectric.Robolectric.buildActivity(MainActivity::class.java).use {
+            it.create(saved).start().resume().visible()
+            shows("Temperature")
+        }
+    }
+
+    @Test
     fun `choices saved by 0_3_2 are ignored`() {
         app.getSharedPreferences("debug", Context.MODE_PRIVATE).edit()
             .putBoolean("animate", false).putBoolean("dimOld", false).putString("unit", "FAHRENHEIT").commit()

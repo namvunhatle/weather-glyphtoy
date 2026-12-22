@@ -47,6 +47,8 @@ internal fun toyFrame(weather: Weather?, view: View, motion: Boolean): IntArray 
     val scope = rememberCoroutineScope()
     val latest by rememberUpdatedState(weather)
     val moves by rememberUpdatedState(motion)
+    // The lifecycle effect outlives a change of view.
+    val wanted by rememberUpdatedState(view)
     var frame by remember { mutableStateOf(IntArray(Renderer.SIZE * Renderer.SIZE)) }
     val toy = remember {
         val scheduler = object : Scheduler {
@@ -69,7 +71,7 @@ internal fun toyFrame(weather: Weather?, view: View, motion: Boolean): IntArray 
     }
     // Like a long press on the toy.
     fun show() {
-        while (toy.view != view) toy.nextView()
+        while (toy.view != wanted) toy.nextView()
     }
     LifecycleStartEffect(toy) {
         toy.start()
