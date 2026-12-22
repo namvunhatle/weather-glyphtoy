@@ -1,12 +1,12 @@
 name: check
 
-# The only workflow. Skips changes that only touch documents or the design, and a newer push cancels an older run.
+# Skips changes that only touch documents or the design, and a newer push cancels an older run.
 on:
   push:
     branches: [main]
-    paths-ignore: ["**.md", "design/**", ".github/ISSUE_TEMPLATE/**", "LICENSE"]
+    paths-ignore: ["**.md", "design/**", "docs/**", ".github/ISSUE_TEMPLATE/**", "LICENSE"]
   pull_request:
-    paths-ignore: ["**.md", "design/**", ".github/ISSUE_TEMPLATE/**", "LICENSE"]
+    paths-ignore: ["**.md", "design/**", "docs/**", ".github/ISSUE_TEMPLATE/**", "LICENSE"]
   workflow_dispatch:
 
 permissions:
