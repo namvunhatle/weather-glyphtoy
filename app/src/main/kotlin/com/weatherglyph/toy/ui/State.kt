@@ -13,6 +13,8 @@ data class AppState(
     val problem: Problem? = null,
     val city: City? = null,
     val unit: TempUnit = TempUnit.CELSIUS,
+    /** The "Weather picture" row. */
+    val picture: Boolean = true,
     /** Set in the test tools when the toy shows sample weather instead of the reading. */
     val sample: DebugChoice? = null,
     val approximateAllowed: Boolean = false,
@@ -52,5 +54,6 @@ class Actions(
     val openLocation: () -> Unit = {},
     val openTestTools: (() -> Unit)? = null,
     val setUnit: (TempUnit) -> Unit = {},
+    val setPicture: (Boolean) -> Unit = {},
     val updateNow: () -> Unit = {},
 )

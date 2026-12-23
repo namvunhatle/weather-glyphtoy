@@ -76,12 +76,13 @@ fun HomeScreen(state: AppState, actions: Actions) = Page(top = MatrixTop) {
 
     Matrix(
         weather,
-        description(weather, view),
+        description(weather, view, state.picture),
         state.motion,
         Modifier.fillMaxWidth(0.82f).align(Alignment.CenterHorizontally),
         view,
         clickLabel = stringResource(R.string.show_view, stringResource(name(next))),
         onClick = { view = next },
+        picture = state.picture,
     )
     val line = Modifier.fillMaxWidth().padding(top = Space.l).semantics { liveRegion = LiveRegionMode.Polite }
     when {
@@ -105,6 +106,9 @@ fun HomeScreen(state: AppState, actions: Actions) = Page(top = MatrixTop) {
         ) {
             Value(state.city?.name ?: stringResource(R.string.current))
         }
+        Line(stringResource(R.string.weather_picture), padding = Space.xs) {
+            PictureChoice(state.picture, actions.setPicture)
+        }
         Line(stringResource(R.string.temperature_unit), padding = Space.xs) { Units(state.unit, actions.setUnit) }
         Line(
             stringResource(R.string.glyph_matrix),
@@ -123,11 +127,14 @@ private fun name(view: View) = when (view) {
 }
 
 @Composable
-private fun description(weather: Weather?, view: View): String {
+private fun description(weather: Weather?, view: View, picture: Boolean): String {
     if (weather == null) return stringResource(R.string.never_updated)
     val high = weather.high
     val low = weather.low
     return when {
+        view == View.NOW && !picture -> stringResource(
+            if (weather.old) R.string.matrix_temperature_old else R.string.matrix_temperature, weather.temp,
+        )
         view == View.NOW -> stringResource(
             if (weather.old) R.string.matrix_old else R.string.matrix_now,
             stringResource(label(weather.condition)), weather.temp,
@@ -217,27 +224,47 @@ private fun Fix(state: AppState, cause: Cause, actions: Actions) {
     }
 }
 
-/** °C and °F side by side, the chosen one bright. Each is its own target of at least 48. */
 @Composable
-private fun Units(chosen: TempUnit, onChoose: (TempUnit) -> Unit) {
-    // The empty end of the °F target hangs into the page's margin, so that its text lines up with the other values.
-    val width = rememberTextMeasurer().measure("°F", Type.body).size.width
-    val spare = with(LocalDensity.current) { 43.dp - width.toDp() }.coerceAtLeast(0.dp)
+private fun PictureChoice(picture: Boolean, onChoose: (Boolean) -> Unit) = Choice(
+    listOf(true, false),
+    picture,
+    text = { stringResource(if (it) R.string.on else R.string.off) },
+    name = { stringResource(if (it) R.string.picture_on else R.string.picture_off) },
+    onChoose,
+)
+
+@Composable
+private fun Units(chosen: TempUnit, onChoose: (TempUnit) -> Unit) = Choice(
+    TempUnit.entries,
+    chosen,
+    text = { if (it == TempUnit.CELSIUS) "°C" else "°F" },
+    name = { stringResource(if (it == TempUnit.CELSIUS) R.string.celsius else R.string.fahrenheit) },
+    onChoose,
+)
+
+/** Two values side by side, the chosen one bright. Each is its own target of at least 48. */
+@Composable
+private fun <T> Choice(
+    options: List<T>,
+    chosen: T,
+    text: @Composable (T) -> String,
+    name: @Composable (T) -> String,
+    onChoose: (T) -> Unit,
+) {
+    // The empty end of the last target hangs into the page's margin, so that its text lines up with the other values.
+    val width = rememberTextMeasurer().measure(text(options.last()), Type.body).size.width
+    val spare = with(LocalDensity.current) { 43.dp - width.toDp() }.coerceAtLeast(5.dp)
     Row(Modifier.offset(x = spare).selectableGroup(), horizontalArrangement = Arrangement.Start) {
-        for (unit in TempUnit.entries) {
-            val celsius = unit == TempUnit.CELSIUS
-            val name = stringResource(if (celsius) R.string.celsius else R.string.fahrenheit)
+        options.forEachIndexed { i, option ->
+            val spoken = name(option)
             Box(
                 Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-                    .selectable(unit == chosen, role = Role.RadioButton, onClick = { onChoose(unit) })
-                    .semantics { contentDescription = name }
+                    .selectable(option == chosen, role = Role.RadioButton, onClick = { onChoose(option) })
+                    .semantics { contentDescription = spoken }
                     .padding(horizontal = 5.dp),
-                contentAlignment = if (celsius) Alignment.CenterEnd else Alignment.CenterStart,
+                contentAlignment = if (i == 0) Alignment.CenterEnd else Alignment.CenterStart,
             ) {
-                Text(
-                    if (celsius) "°C" else "°F",
-                    style = if (unit == chosen) Type.medium else Type.body.copy(color = Palette.muted),
-                )
+                Text(text(option), style = if (option == chosen) Type.medium else Type.body.copy(color = Palette.muted))
             }
         }
     }

@@ -99,6 +99,8 @@ class ScreensTest(private val width: Int, private val fontScale: Float, private 
 
     @Test fun home() = shot("3-home") { HomeScreen(fresh, Actions()) }
 
+    @Test fun homePictureOff() = shot("3-home-picture-off") { HomeScreen(fresh.copy(picture = false), Actions()) }
+
     @Test fun homeNext() = shot("3-home-next", "Rain, 24 degrees") { HomeScreen(fresh, Actions()) }
 
     @Test fun homeNoReading() = shot("3-home-empty") { HomeScreen(base, Actions()) }

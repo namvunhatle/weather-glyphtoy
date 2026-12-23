@@ -42,11 +42,12 @@ val LocalArt = staticCompositionLocalOf<(Condition) -> Art?> { { null } }
  * screen opens or comes back, then the same still frame.
  */
 @Composable
-internal fun toyFrame(weather: Weather?, view: View, motion: Boolean): IntArray {
+internal fun toyFrame(weather: Weather?, view: View, motion: Boolean, picture: Boolean = true): IntArray {
     val art = LocalArt.current
     val scope = rememberCoroutineScope()
     val latest by rememberUpdatedState(weather)
     val moves by rememberUpdatedState(motion)
+    val pictured by rememberUpdatedState(picture)
     // The lifecycle effect outlives a change of view.
     val wanted by rememberUpdatedState(view)
     var frame by remember { mutableStateOf(IntArray(Renderer.SIZE * Renderer.SIZE)) }
@@ -67,7 +68,7 @@ internal fun toyFrame(weather: Weather?, view: View, motion: Boolean): IntArray 
                 job?.cancel()
             }
         }
-        ToyController(scheduler, { latest }, { moves }, { frame = it }, art = art)
+        ToyController(scheduler, { latest }, { moves }, { frame = it }, art = art, picture = { pictured })
     }
     // Like a long press on the toy.
     fun show() {
@@ -79,7 +80,7 @@ internal fun toyFrame(weather: Weather?, view: View, motion: Boolean): IntArray 
         onStopOrDispose { toy.stop() }
     }
     LaunchedEffect(view) { show() }
-    LaunchedEffect(weather) { toy.dataChanged() }
+    LaunchedEffect(weather, picture) { toy.dataChanged() }
     return frame
 }
 
@@ -93,8 +94,9 @@ internal fun Matrix(
     view: View = View.NOW,
     clickLabel: String? = null,
     onClick: (() -> Unit)? = null,
+    picture: Boolean = true,
 ) {
-    val frame = toyFrame(weather, view, motion)
+    val frame = toyFrame(weather, view, motion, picture)
     val click = if (onClick == null) {
         Modifier
     } else {

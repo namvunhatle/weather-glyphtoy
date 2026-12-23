@@ -47,6 +47,31 @@ object Renderer {
         '6' to "111100111101111", '7' to "111001001010010", '8' to "111101111101111",
         '9' to "111101111001111", '-' to "000000111000000",
     )
+    // The temperature alone: digits 11 rows tall with 2-dot strokes, 7 wide, or 5 when there are three.
+    private val BIG = arrayOf(
+        "01111101111111110001111000111100011110001111000111100011110001111111110111110",
+        "00011000011100011110000011000001100000110000011000001100000110011111111111111",
+        "01111101111111110001100000110000111000111000111000111000111000011111111111111",
+        "01111101111111110001100000110011110001111000000110000011110001111111110111110",
+        "00001100001110001111001101101100110110011011111111111111000011000001100000110",
+        "11111111111111110000011000001111110111111100000110000011110001111111110111110",
+        "01111101111110110000011000001111110111111111000111100011110001111111110111110",
+        "11111111111111000001100000110000110000011000011000001100001100000110000011000",
+        "01111101111111110001111000110111110011111011000111100011110001111111110111110",
+        "01111101111111110001111000111100011111111101111110000011000001101111110111110",
+    )
+    private val TALL = arrayOf(
+        "0111011111110111101111011110111101111011110111111101110",
+        "0011001110001100011000110001100011000110001101111111111",
+        "0111011111110110001100011001100110011000110001111111111",
+        "0111011111110110001101110011100001100011110111111101110",
+        "0001100111001110111111011110111111111111000110001100011",
+        "1111111111110001100011110111110001100011110111111101110",
+        "0111011110110001100011110111111101111011110111111101110",
+        "1111111111000110001100011001100011000110011000110001100",
+        "0111011111110111101101110011101101111011110111111101110",
+        "0111011111110111101111011111110111100011000110111101110",
+    )
     private const val DEGREE = "111101111"
     private const val ARROW_UP = "001000111011111"
     private const val ARROW_DOWN = "111110111000100"
@@ -122,7 +147,8 @@ object Renderer {
 
     /**
      * 625 values in 0..1, row by row. [weather] is null while there is no reading yet. With [art], the now
-     * view shows its frame [artFrame] instead of our drawing at time [t].
+     * view shows its frame [artFrame] instead of our drawing at time [t]. Without [picture] it shows only the
+     * temperature, large.
      */
     fun frame(
         weather: Weather?,
@@ -130,10 +156,12 @@ object Renderer {
         t: Double = STILL_TIME,
         art: Art? = null,
         artFrame: Int = art?.frames?.lastIndex ?: 0,
+        picture: Boolean = true,
     ): FloatArray {
         val c = Canvas()
         when {
             weather == null -> c.noReading(t)
+            view == View.NOW && !picture -> c.largeTemperature(weather.temp)
             view == View.NOW -> {
                 if (art != null) c.picture(art, artFrame) else c.illustration(drawnAs(weather.condition), t)
                 c.temperature(weather.temp)
@@ -153,7 +181,8 @@ object Renderer {
         t: Double = STILL_TIME,
         maxLed: Int = MAX_LED,
         art: Art? = null,
-    ): IntArray = toLed(frame(weather, view, t, art), maxLed)
+        picture: Boolean = true,
+    ): IntArray = toLed(frame(weather, view, t, art, picture = picture), maxLed)
 
     fun toLed(frame: FloatArray, maxLed: Int = MAX_LED) =
         IntArray(frame.size) { floor(frame[it].coerceIn(0f, 1f) * maxLed + 0.5).toInt() }
@@ -253,6 +282,26 @@ object Renderer {
             x += w + 1
         }
         bmp(DEGREE, 3, x, 14, 0.7)
+    }
+
+    /** Rows 7 to 17, with the degree ring at the top, centred as one group. */
+    private fun Canvas.largeTemperature(temp: Int) {
+        val text = temp.toString()
+        val glyphs = if (text.length > 2) TALL else BIG
+        val w = if (text.length > 2) 5 else 7
+        // The digits with 2 dots between them, 1 dot, then the ring.
+        val width = text.length * (w + 2) - 2 + 1 + 3
+        // An odd dot goes to the left: the small dim ring weighs less than the digits.
+        var x = (SIZE - width + 1) / 2
+        for (ch in text) {
+            if (ch == '-') {
+                for (y in 11..12) for (i in 0 until w) set(x + i, y, 1.0)
+            } else {
+                bmp(glyphs[ch - '0'], w, x, 7, 1.0)
+            }
+            x += w + 2
+        }
+        bmp(DEGREE, 3, x - 1, 7, 0.7)
     }
 
     private fun Canvas.next(hours: List<Forecast>) {

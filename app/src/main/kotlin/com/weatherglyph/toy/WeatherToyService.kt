@@ -112,6 +112,7 @@ class WeatherToyService : Service() {
         maxLed = { store.load().maxLed },
         brightnessTest = { store.load().brightnessTest },
         art = { art[it] },
+        picture = { store.load().picture },
     )
 
     // To see on a phone how selection and always-on reach the toy.

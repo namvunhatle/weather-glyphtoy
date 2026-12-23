@@ -44,4 +44,37 @@ class StateSheetTest {
         out.parentFile.mkdirs()
         assertTrue(ImageIO.write(image, "png", out))
     }
+
+    /** Writes build/toy-temperature.png: "Weather picture: Off", as the Renderer draws it. */
+    @Test
+    fun drawsTheTemperatureAlone() {
+        val states = listOf(4, 24, 38, -5, -12, 104).map { "$it°" to sampleWeather(Condition.RAIN, it, false) } +
+            ("old 24°" to sampleWeather(Condition.RAIN, 24, true)) + ("no reading" to null)
+        val cell = 260
+        val columns = 4
+        val image = BufferedImage(columns * cell, 2 * (cell + 30), BufferedImage.TYPE_INT_RGB)
+        val g = image.createGraphics()
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
+        g.font = Font(Font.SANS_SERIF, Font.PLAIN, 15)
+        states.forEachIndexed { n, (name, weather) ->
+            val frame = Renderer.frame(weather, picture = false)
+            val left = n % columns * cell
+            val top = n / columns * (cell + 30)
+            g.color = Color.BLACK
+            g.fillOval(left + 5, top + 5, cell - 10, cell - 10)
+            val unit = (cell - 36) / 25.0
+            for (i in frame.indices) {
+                if (!Renderer.inCircle(i % 25, i / 25)) continue
+                val level = (30 + frame[i] * 222).toInt()
+                g.color = Color(level, level, level)
+                g.fillOval((left + 18 + i % 25 * unit).toInt(), (top + 18 + i / 25 * unit).toInt(), 7, 7)
+            }
+            g.color = Color.WHITE
+            g.drawString(name, left + 30, top + cell + 18)
+        }
+        g.dispose()
+        val out = File("../build/toy-temperature.png")
+        out.parentFile.mkdirs()
+        assertTrue(ImageIO.write(image, "png", out))
+    }
 }

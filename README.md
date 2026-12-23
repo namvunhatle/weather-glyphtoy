@@ -6,6 +6,8 @@ The weather and the temperature on the back of the Nothing Phone (3). A Glyph To
 
 Long press the Glyph Button to go from now to the next 3 hours, then to high and low.
 
+In the app, turn "Weather picture" off to show only the temperature, large and centred.
+
 | First open | Setup | The app |
 |:-:|:-:|:-:|
 | <img src="docs/images/1-welcome.png" width="240" alt="First open: a sample of the toy, with Use current location and Choose a city"> | <img src="docs/images/2-turn-on.png" width="240" alt="Setup: add the toy and allow background updates"> | <img src="docs/images/3-home.png" width="240" alt="The app: what the toy shows, the last update, location, temperature unit and setup"> |

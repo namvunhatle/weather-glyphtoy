@@ -68,6 +68,13 @@
 
     <string name="location">Location</string>
     <string name="glyph_matrix">Glyph Matrix</string>
+    <string name="weather_picture">Weather picture</string>
+    <string name="on">On</string>
+    <string name="off">Off</string>
+    <string name="picture_on">Weather picture on</string>
+    <string name="picture_off">Weather picture off</string>
+    <string name="matrix_temperature">%1$d degrees</string>
+    <string name="matrix_temperature_old">Old reading, %1$d degrees</string>
     <string name="temperature_unit">Temperature</string>
     <string name="celsius">Celsius</string>
     <string name="fahrenheit">Fahrenheit</string>

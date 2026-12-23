@@ -5,8 +5,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertWidthIsAtLeast
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.longClick
@@ -37,15 +44,16 @@ import com.weatherglyph.toy.ui.AppTheme
 import com.weatherglyph.toy.ui.HomeScreen
 import com.weatherglyph.toy.ui.LocalArt
 import com.weatherglyph.toy.ui.toyFrame
+import java.time.ZoneOffset
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import java.time.ZoneOffset
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE) // Measures text with the real font.
@@ -147,6 +155,53 @@ class HomeTest {
         compose.onNodeWithContentDescription("Fahrenheit").performScrollTo().performClick()
         assertEquals(TempUnit.FAHRENHEIT, chosen)
     }
+
+    @Test
+    fun `the weather picture is chosen in its row, above the unit`() {
+        var chosen: Boolean? = null
+        show(state, Actions(setPicture = { chosen = it }))
+        val on = compose.onNodeWithContentDescription("Weather picture on")
+        val off = compose.onNodeWithContentDescription("Weather picture off")
+        on.assertIsSelected().assert(radio)
+        off.assertIsNotSelected().assert(radio)
+        off.performScrollTo().performClick()
+        assertEquals(false, chosen)
+        val row = compose.onNodeWithText("Weather picture").getUnclippedBoundsInRoot()
+        assertTrue(row.bottom < compose.onNodeWithText("Temperature").getUnclippedBoundsInRoot().top)
+        assertTrue(row.top > compose.onNodeWithText("Location").getUnclippedBoundsInRoot().bottom)
+    }
+
+    @Test
+    fun `without a picture the matrix is described by its temperature`() {
+        show(state.copy(picture = false))
+        compose.onNodeWithContentDescription("20 degrees").assertExists()
+        compose.onNodeWithContentDescription("Weather picture off").assertIsSelected()
+    }
+
+    @Test
+    fun `without a picture an old reading says so`() {
+        show(old.copy(picture = false))
+        compose.onNodeWithContentDescription("Old reading, 20 degrees").assertExists()
+    }
+
+    @Test
+    fun `turning the picture off redraws the matrix at once`() {
+        var picture by mutableStateOf(true)
+        var frame = IntArray(0)
+        compose.setContent {
+            CompositionLocalProvider(LocalArt provides { art }) {
+                frame = toyFrame(weather, View.NOW, true, picture)
+            }
+        }
+        picture = false
+        compose.waitForIdle()
+        assertArrayEquals(Renderer.ledFrame(weather, picture = false), frame)
+        picture = true
+        compose.waitForIdle()
+        assertArrayEquals(Renderer.ledFrame(weather, art = art), frame)
+    }
+
+    private val radio = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton)
 
     @Test
     fun `a long press on the credit opens the test tools`() {
