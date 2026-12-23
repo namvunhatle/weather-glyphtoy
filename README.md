@@ -14,11 +14,12 @@ In the app, "Show" picks what the current weather looks like:
 - **Weather:** the picture alone, on the Phone (3) at double size.
 - **Temp:** the temperature alone, large and centred.
 
-| First open | Toy setup | The app |
-|:-:|:-:|:-:|
-| <img src="docs/images/1-welcome.png" width="240" alt="First open: a sample of the toy, with Use current location and Choose a city"> | <img src="docs/images/2-turn-on.png" width="240" alt="Toy setup: buttons for Glyph Toys and the battery settings"> | <img src="docs/images/3-home.png" width="240" alt="The app: what the toy shows on the back of the phone, the last update, location, what to show, temperature unit and toy setup"> |
+| | First open | Toy setup | The app |
+|:-:|:-:|:-:|:-:|
+| **Phone (3)** | <img src="docs/images/1-welcome.png" width="200" alt="First open: a sample of the toy, with Use current location and Choose a city"> | <img src="docs/images/2-turn-on.png" width="200" alt="Toy setup: buttons for Glyph Toys and the battery settings"> | <img src="docs/images/3-home.png" width="200" alt="The app: what the toy shows on the back of the phone, the last update, location, what to show, temperature unit and toy setup"> |
+| **Phone (4a) Pro** | <img src="docs/images/4a-pro-1-welcome.png" width="200" alt="First open on the Phone (4a) Pro: a sample of the toy on its 13×13 matrix, with Use current location and Choose a city"> | <img src="docs/images/4a-pro-2-turn-on.png" width="200" alt="Toy setup on the Phone (4a) Pro: background updates, and the five steps in Settings to the always-on toy"> | <img src="docs/images/4a-pro-3-home.png" width="200" alt="The app on the Phone (4a) Pro: its 13×13 matrix on the back of the phone, the last update, location, what to show, temperature unit and toy setup"> |
 
-These pictures are of the Phone (3), drawn by the app's tests, not photos.
+These pictures are drawn by the app's tests, not photos.
 
 ## Install
 
