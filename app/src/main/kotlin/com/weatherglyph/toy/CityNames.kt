@@ -36,7 +36,7 @@ class CityNames(private val open: () -> InputStream) : PlaceNames {
 
     override suspend fun find(place: Place) = withContext(Dispatchers.Default) { name(place) }
 
-    /** The most populous city within 15 km, else the nearest within 100 km, else null. Blocks. */
+    /** The most populous city within 20 km, else the nearest within 100 km, else null. Blocks. */
     fun name(place: Place): String? = found.getOrPut(place) { search(place) }.ifEmpty { null }
 
     private fun search(place: Place): String {
@@ -75,7 +75,7 @@ class CityNames(private val open: () -> InputStream) : PlaceNames {
     private fun radians(degrees: Double) = degrees * PI / 180
 
     private companion object {
-        const val CLOSE_KM = 15.0
+        const val CLOSE_KM = 20.0
         const val FAR_KM = 100.0
         const val EARTH_KM = 6371.0
     }

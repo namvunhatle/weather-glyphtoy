@@ -23,18 +23,28 @@ class CityNamesTest {
     }
 
     @Test
+    fun `the outskirts of a large city have its name, not that of another district`() {
+        assertEquals("Ho Chi Minh City", bundled.name(near(10.83, 106.77))) // Thu Duc
+        // A little further north the rounded place is 5 km from the middle of the next city.
+        assertEquals("Biên Hòa", bundled.name(near(10.86, 106.80)))
+        assertEquals("Ho Chi Minh City", bundled.name(near(10.73, 106.72))) // District 7
+        assertEquals("Paris", bundled.name(near(48.80, 2.13))) // Versailles
+        assertEquals("New York City", bundled.name(near(40.65, -73.95))) // Brooklyn
+    }
+
+    @Test
     fun `the open sea has no name`() {
         assertNull(bundled.name(near(-40.0, -130.0)))
     }
 
     @Test
-    fun `the most populous within 15 km wins over a nearer small one`() {
-        val names = list("Small 10.00 20.00 20000", "Big 10.10 20.00 900000", "Huge 10.50 20.00 9000000")
+    fun `the most populous within 20 km wins over a nearer small one`() {
+        val names = list("Small 10.00 20.00 20000", "Big 10.17 20.00 900000", "Beyond 10.19 20.00 1000000", "Huge 10.50 20.00 9000000")
         assertEquals("Big", names.name(near(10.0, 20.0)))
     }
 
     @Test
-    fun `with none within 15 km, the nearest within 100 km`() {
+    fun `with none within 20 km, the nearest within 100 km`() {
         val names = list("Near 10.50 20.00 20000", "Far 10.80 20.00 900000")
         assertEquals("Near", names.name(near(10.0, 20.0)))
         assertNull(list("Away 11.00 20.00 900000").name(near(10.0, 20.0)))

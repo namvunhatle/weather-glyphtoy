@@ -25,7 +25,7 @@ LIVE_API=1 ./gradlew :app:testDebugUnitTest --rerun
 
 ## City list
 
-The app names the current location from `app/src/main/assets/cities.tsv`, so that nothing is sent for it: the most populous city within 15 km of the saved rounded place, else the nearest within 100 km, else it says "Current". The list is made from [GeoNames](https://www.geonames.org/) `cities15000` ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)) and keeps only name, latitude, longitude and population. To renew it:
+The app names the current location from `app/src/main/assets/cities.tsv`, so that nothing is sent for it: the most populous city within 20 km of the saved rounded place, else the nearest within 100 km, else it says "Current". The list is made from [GeoNames](https://www.geonames.org/) `cities15000` ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)) without sections of cities, and keeps only name, latitude, longitude and population. To renew it:
 
 ```sh
 dir=$(mktemp -d)

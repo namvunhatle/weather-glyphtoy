@@ -5,8 +5,9 @@ import { readFileSync, writeFileSync } from 'node:fs';
 
 const source = process.argv[2];
 if (!source) throw new Error('usage: node scripts/build-city-list.mjs <cities15000.txt>');
-// Places that are abandoned, historical or destroyed are no name for where a phone is.
-const gone = new Set(['PPLQ', 'PPLH', 'PPLW']);
+// Places that are abandoned, historical or destroyed are no name for where a phone is. Neither are sections
+// of a city (PPLX): next to a large one, its name would stand for places outside it.
+const gone = new Set(['PPLQ', 'PPLH', 'PPLW', 'PPLX']);
 const rows = readFileSync(source, 'utf8').split('\n').filter(Boolean)
   .map(line => line.split('\t'))
   // The other test drops an entry that GeoNames has marked as a duplicate in its name.
