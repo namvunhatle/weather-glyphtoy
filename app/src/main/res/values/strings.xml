@@ -32,11 +32,10 @@
     <string name="background_updates">Background updates</string>
     <string name="background_sub">Allow Weather Glyph in the list.</string>
     <string name="open_battery_settings">Open battery settings</string>
-    <string name="glyph_toys">Glyph Toys</string>
-    <string name="glyph_toys_sub">Add Weather, then set it as always-on.</string>
+    <string name="glyph_toy">Glyph Toy</string>
+    <string name="glyph_toy_sub">Add Weather, then set it as always-on.</string>
+    <string name="glyph_toy_sub_settings">Set Weather as always-on in Settings.</string>
     <string name="open_glyph_toys">Open Glyph Toys</string>
-    <string name="always_on_toy">Always-on Glyph Toy</string>
-    <string name="in_settings">In Settings:</string>
     <string name="open_glyph_interface">Open Glyph Interface</string>
     <string name="open_flip_to_glyph">Open Flip to Glyph</string>
     <string name="open_always_on_toy">Open Always-on Glyph Toy</string>

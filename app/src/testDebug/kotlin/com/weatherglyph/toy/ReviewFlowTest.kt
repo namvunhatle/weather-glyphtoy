@@ -194,7 +194,7 @@ class ReviewFlowTest {
                 pickTokyo()
                 assertEquals(City("Tokyo", 357, 1397), live.store.city)
                 click("Continue")
-                shows("Glyph Toys")
+                shows("Glyph Toy")
                 click("Done")
                 shows("Temperature unit")
                 assertEquals(City("Tokyo", 357, 1397), live.store.city)

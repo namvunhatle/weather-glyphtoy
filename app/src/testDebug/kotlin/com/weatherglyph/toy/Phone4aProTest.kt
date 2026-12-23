@@ -19,6 +19,7 @@ import com.nothing.ketchum.GlyphMatrixManager
 import com.weatherglyph.toy.core.Device
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -53,6 +54,13 @@ class Phone4aProTest {
     private fun click(text: String) = compose.onNodeWithText(text).performScrollTo().performClick()
     private fun shows(text: String) = compose.onNodeWithText(text).assertExists()
     private fun silent(text: String) = compose.onNodeWithText(text).assertDoesNotExist()
+
+    /** Both phones have the same two parts in the same order. */
+    private fun toyComesFirst() {
+        fun top(text: String) = compose.onNodeWithText(text).fetchSemanticsNode().positionInRoot.y
+        assertTrue(top("Glyph Toy") < top("Background updates"))
+    }
+
     private val image = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Image)
 
     @Test
@@ -85,8 +93,8 @@ class Phone4aProTest {
             // The sample on Welcome is the weather to TalkBack, not a button.
             compose.onNodeWithContentDescription("Partly cloudy, 27 degrees").assert(image).assertHasNoClickAction()
             click("Use current location")
-            shows("Always-on Glyph Toy")
-            shows("In Settings:")
+            shows("Set Weather as always-on in Settings.")
+            toyComesFirst()
             listOf(
                 "Open Glyph Interface", "Open Flip to Glyph", "Open Always-on Glyph Toy", "Turn it on",
                 "Choose Weather",
@@ -111,6 +119,7 @@ class Phone4aProTest {
         ActivityScenario.launch(MainActivity::class.java).use {
             click("Use current location")
             shows("Open Glyph Toys")
+            toyComesFirst()
             silent("Open Settings")
             click("Done")
             compose.onNodeWithTag("dot-on-0").assertExists()

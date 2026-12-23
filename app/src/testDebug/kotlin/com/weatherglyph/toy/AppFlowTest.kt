@@ -61,7 +61,7 @@ class AppFlowTest {
         ActivityScenario.launch(MainActivity::class.java).use {
             shows("Weather for the Glyph Matrix")
             click("Use current location")
-            shows("Glyph Toys")
+            shows("Glyph Toy")
             it.back()
             click("Use current location")
             click("Done")
@@ -73,7 +73,7 @@ class AppFlowTest {
             back()
             shows("Temperature unit")
             click("Toy setup")
-            shows("Glyph Toys")
+            shows("Glyph Toy")
             // Only the first run ends with "Done".
             compose.onNodeWithText("Done").assertDoesNotExist()
             back()

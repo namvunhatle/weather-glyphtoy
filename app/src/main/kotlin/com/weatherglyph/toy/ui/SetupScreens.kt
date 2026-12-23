@@ -252,21 +252,9 @@ private fun SearchField(query: String, onQuery: (String) -> Unit) {
 fun TurnOnScreen(state: AppState, setup: Boolean, actions: Actions) = Page(top = Space.m) {
     TopBar(stringResource(R.string.toy_setup), actions.back.takeUnless { setup })
     Gap(Space.l)
-    when (state.device) {
-        // Android cannot tell whether the toy is added or picked for always-on, so its button stays.
-        Device.PHONE_3 -> {
-            Step(stringResource(R.string.glyph_toys), null, stringResource(R.string.glyph_toys_sub)) {
-                Out(stringResource(R.string.open_glyph_toys), actions.openToys)
-            }
-            StepDivider()
-            Background(state, actions)
-        }
-        Device.PHONE_4A_PRO -> {
-            Background(state, actions)
-            StepDivider()
-            AlwaysOn(actions)
-        }
-    }
+    GlyphToy(state, actions)
+    StepDivider()
+    Background(state, actions)
     if (setup) End { Cta(stringResource(R.string.done), actions.done) }
 }
 
@@ -290,13 +278,25 @@ private fun Background(state: AppState, actions: Actions) {
     }
 }
 
-/** The Phone (4a) Pro has no Glyph Toys screen to open, only the way there through Android's settings. */
+/**
+ * Android cannot tell whether the toy is added or picked for always-on, so this never shows a state. The
+ * Phone (4a) Pro has no Glyph Toys screen to open, only the way there through Android's settings.
+ */
 @Composable
-private fun AlwaysOn(actions: Actions) {
-    Text(stringResource(R.string.always_on_toy), style = Type.body)
-    Gap(Space.xs)
-    Text(stringResource(R.string.in_settings), style = Type.body.copy(color = Palette.muted))
-    Gap(Space.m)
+private fun GlyphToy(state: AppState, actions: Actions) = when (state.device) {
+    Device.PHONE_3 -> Step(stringResource(R.string.glyph_toy), null, stringResource(R.string.glyph_toy_sub)) {
+        Out(stringResource(R.string.open_glyph_toys), actions.openToys)
+    }
+    Device.PHONE_4A_PRO ->
+        Step(stringResource(R.string.glyph_toy), null, stringResource(R.string.glyph_toy_sub_settings)) {
+            SettingsSteps()
+            Gap(Space.m)
+            Out(stringResource(R.string.open_settings), actions.openSettings)
+        }
+}
+
+@Composable
+private fun SettingsSteps() {
     val steps = listOf(
         R.string.open_glyph_interface, R.string.open_flip_to_glyph, R.string.open_always_on_toy,
         R.string.turn_it_on, R.string.choose_weather,
@@ -308,8 +308,6 @@ private fun AlwaysOn(actions: Actions) {
             Text(stringResource(step), Modifier.weight(1f), style = Type.body)
         }
     }
-    Gap(Space.m)
-    Out(stringResource(R.string.open_settings), actions.openSettings)
 }
 
 /** One thing to set up: its name and state, what to do there, and the way there. */
