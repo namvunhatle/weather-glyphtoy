@@ -29,6 +29,7 @@ import com.weatherglyph.toy.core.Condition
 import com.weatherglyph.toy.core.Device
 import com.weatherglyph.toy.core.Renderer
 import com.weatherglyph.toy.core.Scheduler
+import com.weatherglyph.toy.core.Show
 import com.weatherglyph.toy.core.ToyController
 import com.weatherglyph.toy.core.View
 import com.weatherglyph.toy.core.Weather
@@ -49,14 +50,14 @@ internal fun toyFrame(
     weather: Weather?,
     view: View,
     motion: Boolean,
-    picture: Boolean = true,
+    show: Show = Show.BOTH,
     device: Device = Device.PHONE_3,
 ): IntArray {
     val art = LocalArt.current
     val scope = rememberCoroutineScope()
     val latest by rememberUpdatedState(weather)
     val moves by rememberUpdatedState(motion)
-    val pictured by rememberUpdatedState(picture)
+    val shown by rememberUpdatedState(show)
     // The lifecycle effect outlives a change of view.
     val wanted by rememberUpdatedState(view)
     var frame by remember { mutableStateOf(IntArray(device.pixels)) }
@@ -78,20 +79,20 @@ internal fun toyFrame(
             }
         }
         ToyController(
-            scheduler, { latest }, { moves }, { frame = it }, art = art, picture = { pictured }, device = device,
+            scheduler, { latest }, { moves }, { frame = it }, art = art, show = { shown }, device = device,
         )
     }
     // Like a long press on the toy.
-    fun show() {
+    fun turnToView() {
         while (toy.view != wanted) toy.nextView()
     }
     LifecycleStartEffect(toy) {
         toy.start()
-        show()
+        turnToView()
         onStopOrDispose { toy.stop() }
     }
-    LaunchedEffect(view) { show() }
-    LaunchedEffect(weather, picture) { toy.dataChanged() }
+    LaunchedEffect(view) { turnToView() }
+    LaunchedEffect(weather, show) { toy.dataChanged() }
     return frame
 }
 
@@ -108,10 +109,10 @@ internal fun Matrix(
     view: View = View.NOW,
     clickLabel: String? = null,
     onClick: (() -> Unit)? = null,
-    picture: Boolean = true,
+    show: Show = Show.BOTH,
     device: Device = Device.PHONE_3,
 ) {
-    val frame = toyFrame(weather, view, motion, picture, device)
+    val frame = toyFrame(weather, view, motion, show, device)
     val click = if (onClick == null) {
         Modifier
     } else {

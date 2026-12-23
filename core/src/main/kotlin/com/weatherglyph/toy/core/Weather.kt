@@ -6,6 +6,9 @@ enum class Condition {
 
 enum class View { NOW, NEXT, HILO }
 
+/** What the now view shows: the weather picture with the temperature, or one of the two alone. */
+enum class Show { BOTH, WEATHER, TEMP }
+
 data class Forecast(val condition: Condition, val temp: Int)
 
 /**

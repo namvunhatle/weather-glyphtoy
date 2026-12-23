@@ -5,11 +5,12 @@ import android.content.SharedPreferences
 import com.weatherglyph.toy.core.Condition
 import com.weatherglyph.toy.core.Reading
 import com.weatherglyph.toy.core.Renderer
+import com.weatherglyph.toy.core.Show
 import com.weatherglyph.toy.core.TempUnit
 import com.weatherglyph.toy.core.Weather
 import com.weatherglyph.toy.core.sampleWeather
 
-/** What the toy is told to show. [unit] and [picture] are the user's; the rest is what the debug screen picked. A null condition means "no reading yet" in the sample weather. */
+/** What the toy is told to show. [unit] and [show] are the user's; the rest is what the debug screen picked. A null condition means "no reading yet" in the sample weather. */
 data class DebugChoice(
     val live: Boolean = true,
     val unit: TempUnit = TempUnit.CELSIUS,
@@ -18,8 +19,8 @@ data class DebugChoice(
     val old: Boolean = false,
     val maxLed: Int = Renderer.MAX_LED,
     val brightnessTest: Boolean = false,
-    /** False shows only the temperature, without a weather picture. */
-    val picture: Boolean = true,
+    /** The "Show" row. */
+    val show: Show = Show.BOTH,
 ) {
     /** What the toy shows at [now], given the last live [reading]. */
     fun weather(reading: Reading?, now: Long): Weather? =
@@ -33,14 +34,16 @@ class ToyStore(context: Context, private val debug: Boolean = BuildConfig.DEBUG)
     fun load(): DebugChoice {
         val default = DebugChoice()
         val unit = TempUnit.entries.firstOrNull { it.name == prefs.getString("unit", null) } ?: default.unit
-        val picture = prefs.getBoolean("picture", default.picture)
+        // Up to 0.5.0 this was the switch "Weather picture", where off showed the temperature alone.
+        val show = Show.entries.firstOrNull { it.name == prefs.getString("show", null) }
+            ?: if (prefs.getBoolean("picture", true)) default.show else Show.TEMP
         // Everything else belongs to the test tools, which release builds do not have.
-        if (!debug) return default.copy(unit = unit, picture = picture)
+        if (!debug) return default.copy(unit = unit, show = show)
         val name = prefs.getString("condition", default.condition?.name).orEmpty()
         return DebugChoice(
             live = prefs.getBoolean("live", default.live),
             unit = unit,
-            picture = picture,
+            show = show,
             condition = Condition.entries.firstOrNull { it.name == name },
             temp = prefs.getInt("temp", default.temp),
             old = prefs.getBoolean("old", default.old),
@@ -53,7 +56,8 @@ class ToyStore(context: Context, private val debug: Boolean = BuildConfig.DEBUG)
         prefs.edit()
             .putBoolean("live", choice.live)
             .putString("unit", choice.unit.name)
-            .putBoolean("picture", choice.picture)
+            .putString("show", choice.show.name)
+            .remove("picture")
             .putString("condition", choice.condition?.name.orEmpty())
             .putInt("temp", choice.temp)
             .putBoolean("old", choice.old)

@@ -10,8 +10,9 @@ import kotlin.math.sin
 
 /**
  * Port of frame() in design/weather-glyph-ui-v1.html. Keep the two in step. It differs on purpose in two
- * things: the digits and degree ring have the look of 0xProto ([D5], [BIG], [TALL], [DEGREE]), and the large
- * temperature alone ("Weather picture: Off") is not in the design. Partly cloudy night is only here too.
+ * things: the digits and degree ring have the look of 0xProto ([D5], [BIG], [TALL], [DEGREE]), and the now view
+ * follows the "Show" setting instead: the picture leads over a small dim temperature, or one of the two is shown
+ * alone and large. Partly cloudy night is only here too.
  *
  * This is the drawing for the Phone (3). [frame] also hands out [SmallRenderer]'s for [Device.PHONE_4A_PRO].
  */
@@ -76,6 +77,12 @@ object Renderer {
         "0111011111110111101111011111110111100110001100110011000",
     )
     private const val DEGREE = "010101010"
+
+    /** The temperature under the picture. */
+    private const val QUIET = 0.55
+
+    /** Rows of a picture from this one down are dropped: row 15 stays empty above the temperature in row 16. */
+    private const val PICTURE_ROWS = 15
     private const val ARROW_UP = "001000111011111"
     private const val ARROW_DOWN = "111110111000100"
 
@@ -150,9 +157,9 @@ object Renderer {
 
     /**
      * [Device.pixels] values in 0..1, row by row. [weather] is null while there is no reading yet. With [art],
-     * the now view shows its frame [artFrame] instead of our drawing at time [t]. Without [picture] it shows
-     * only the temperature, large. The Phone (4a) Pro has only the still now view: [view], [t] and [art] do
-     * not count there.
+     * the now view shows its frame [artFrame] instead of our drawing at time [t]. [show] picks what the now view
+     * has: both, the picture alone at double size, or the temperature alone. The Phone (4a) Pro has only the
+     * still now view: [view], [t] and [art] do not count there.
      */
     fun frame(
         weather: Weather?,
@@ -160,17 +167,19 @@ object Renderer {
         t: Double = STILL_TIME,
         art: Art? = null,
         artFrame: Int = art?.frames?.lastIndex ?: 0,
-        picture: Boolean = true,
+        show: Show = Show.BOTH,
         device: Device = Device.PHONE_3,
     ): FloatArray {
-        if (device == Device.PHONE_4A_PRO) return dimmed(SmallRenderer.frame(weather, picture), weather)
+        if (device == Device.PHONE_4A_PRO) return dimmed(SmallRenderer.frame(weather, show), weather)
         val c = Canvas()
         when {
             weather == null -> c.noReading(t)
-            view == View.NOW && !picture -> c.largeTemperature(weather.temp)
+            view == View.NOW && show == Show.TEMP -> c.largeTemperature(weather.temp)
+            view == View.NOW && show == Show.WEATHER ->
+                if (art != null) c.widePicture(art, artFrame) else c.wideIcon(weather.condition)
             view == View.NOW -> {
                 if (art != null) c.picture(art, artFrame) else c.illustration(drawnAs(weather.condition), t)
-                c.temperature(weather.temp)
+                c.smallTemperature(weather.temp)
             }
             view == View.NEXT -> if (weather.next.isEmpty()) c.noReading(t) else c.next(weather.next)
             weather.high == null || weather.low == null -> c.noReading(t)
@@ -191,20 +200,43 @@ object Renderer {
         t: Double = STILL_TIME,
         maxLed: Int = MAX_LED,
         art: Art? = null,
-        picture: Boolean = true,
+        show: Show = Show.BOTH,
         device: Device = Device.PHONE_3,
-    ): IntArray = toLed(frame(weather, view, t, art, picture = picture, device = device), maxLed)
+    ): IntArray = toLed(frame(weather, view, t, art, show = show, device = device), maxLed)
 
     fun toLed(frame: FloatArray, maxLed: Int = MAX_LED) =
         IntArray(frame.size) { floor(frame[it].coerceIn(0f, 1f) * maxLed + 0.5).toInt() }
 
-    private fun Canvas.picture(art: Art, frame: Int) {
-        art.frames[frame.coerceIn(art.frames.indices)].forEachIndexed { i, byte ->
+    /** Calls [dot] for every lit pixel of a frame of the picture, with its column, row and brightness. */
+    private fun Art.lit(frame: Int, dot: (Int, Int, Double) -> Unit) {
+        frames[frame.coerceIn(frames.indices)].forEachIndexed { i, byte ->
             val value = byte.toInt() and 0xFF
-            val y = art.top + i / art.width
-            // Rows from 13 down belong to the temperature.
-            if (value > 0 && y < 13) set(6 + i % art.width, y, value / 255.0)
+            if (value > 0) dot(i % width, i / width, value / 255.0)
         }
+    }
+
+    private fun Canvas.picture(art: Art, frame: Int) {
+        art.lit(frame) { x, y, v -> if (art.top + y < PICTURE_ROWS) set(art.left + x, art.top + y, v) }
+    }
+
+    /** Each pixel as 2x2 dots. */
+    private fun Canvas.doubled(x: Int, y: Int, v: Double) {
+        for (dot in 0 until 4) set(x + dot % 2, y + dot / 2, v)
+    }
+
+    private fun Canvas.widePicture(art: Art, frame: Int) {
+        val (left, top) = art.wide
+        art.lit(frame) { x, y, v -> doubled(left + 2 * x, top + 2 * y, v) }
+    }
+
+    /** The Phone (4a) Pro's icon at double size, its lit area centred, for a condition without a picture file. */
+    private fun Canvas.wideIcon(condition: Condition) {
+        val dots = SmallRenderer.iconDots(condition)
+        val x0 = dots.minOf { it.x }
+        val y0 = dots.minOf { it.y }
+        val left = (SIZE - 2 * (dots.maxOf { it.x } - x0 + 1) + 1) / 2
+        val top = (SIZE - 2 * (dots.maxOf { it.y } - y0 + 1) + 1) / 2
+        for (dot in dots) doubled(left + 2 * (dot.x - x0), top + 2 * (dot.y - y0), dot.v.toDouble())
     }
 
     private fun Canvas.illustration(condition: Condition, t: Double) {
@@ -277,22 +309,15 @@ object Renderer {
         bmp(DEGREE, 3, 17, 8, q)
     }
 
-    private fun Canvas.temperature(temp: Int) {
-        val digits = abs(temp).toString()
-        var width = 4 + (if (temp < 0) 4 else 0)
-        for (d in digits) width += if (d == '1') 4 else 6
-        width -= 1
-        var x = Math.floorDiv(SIZE - width, 2) + (if (width < 18) 1 else 0)
-        if (temp < 0) {
-            bmp("111", 3, x, 17, 1.0)
+    /** Rows 16 to 20 in the 3x5 digits, centred, with one dot for the degree after them. */
+    private fun Canvas.smallTemperature(temp: Int) {
+        val text = temp.toString()
+        var x = (SIZE - (text.length * 4 - 1)) / 2
+        for (ch in text) {
+            bmp(D3.getValue(ch), 3, x, 16, QUIET)
             x += 4
         }
-        for (d in digits) {
-            val w = if (d == '1') 3 else 5
-            bmp(D5[d - '0'], w, x, 14, 1.0)
-            x += w + 1
-        }
-        bmp(DEGREE, 3, x, 14, 0.7)
+        set(x, 16, QUIET)
     }
 
     /** Rows 7 to 17, with the degree ring at the top, centred as one group. */

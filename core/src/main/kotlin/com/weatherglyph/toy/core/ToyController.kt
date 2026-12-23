@@ -11,7 +11,8 @@ interface Scheduler {
  * What the toy shows and when. Selecting it plays an intro and then holds the still frame; nothing stays
  * scheduled after that. A condition with [art] plays it once at its own speed and holds its last frame.
  * Our own drawings animate for [ANIMATION_MS], crossfading into the still frame over the last [FADE_MS].
- * Without [picture] there is only the temperature, and nothing ever moves.
+ * With [show] at [Show.TEMP] there is only the temperature, and nothing ever moves; at [Show.WEATHER] only a
+ * picture file moves, as our own icon stands in still.
  *
  * On [Device.PHONE_4A_PRO] it is always the still now view: it has no Glyph Button and only always-on toys.
  */
@@ -23,7 +24,7 @@ class ToyController(
     private val maxLed: () -> Int = { Renderer.MAX_LED },
     private val brightnessTest: () -> Boolean = { false },
     private val art: (Condition) -> Art? = { null },
-    private val picture: () -> Boolean = { true },
+    private val show: () -> Show = { Show.BOTH },
     private val device: Device = Device.PHONE_3,
 ) {
     var view = View.NOW
@@ -61,7 +62,7 @@ class ToyController(
 
     /** The saved data changed. An animation in progress picks it up by itself. */
     fun dataChanged() {
-        if (running && (!animating || brightnessTest() || !picture())) still()
+        if (running && (!animating || brightnessTest() || !moves(weather()))) still()
     }
 
     fun stop() {
@@ -75,30 +76,35 @@ class ToyController(
 
     private fun play() {
         scheduler.cancel()
-        val data = weather()
-        // Only the current reading and the "no reading" dashes move, and a one-frame picture does not.
-        val moves = device == Device.PHONE_3 && picture() &&
-            (data == null || view == View.NOW && artFor(data)?.frames?.size != 1)
-        if (brightnessTest() || !moves || !animationsEnabled()) return still()
+        if (brightnessTest() || !moves(weather()) || !animationsEnabled()) return still()
         animating = true
         tick(scheduler.now())
+    }
+
+    /** Only the current reading and the "no reading" dashes move, and a one-frame picture does not. */
+    private fun moves(data: Weather?): Boolean {
+        if (device != Device.PHONE_3 || show() == Show.TEMP) return false
+        if (data == null) return true
+        if (view != View.NOW) return false
+        val art = artFor(data) ?: return show() == Show.BOTH
+        return art.frames.size != 1
     }
 
     private fun tick(startMs: Long) {
         val elapsed = scheduler.now() - startMs
         val data = weather()
         val art = artFor(data)
-        if (elapsed >= (art?.durationMs ?: ANIMATION_MS) || brightnessTest() || !picture()) return still()
+        if (elapsed >= (art?.durationMs ?: ANIMATION_MS) || brightnessTest() || !moves(data)) return still()
         if (art != null) {
             val index = (elapsed / art.frameMs).toInt()
-            draw(Renderer.toLed(Renderer.frame(data, view, art = art, artFrame = index), maxLed()))
+            draw(Renderer.toLed(Renderer.frame(data, view, art = art, artFrame = index, show = show()), maxLed()))
             scheduler.post((index + 1L) * art.frameMs - elapsed) { tick(startMs) }
             return
         }
-        val frame = Renderer.frame(data, view, Renderer.STILL_TIME + elapsed / 1000.0)
+        val frame = Renderer.frame(data, view, Renderer.STILL_TIME + elapsed / 1000.0, show = show())
         val fade = (elapsed - (ANIMATION_MS - FADE_MS)).toFloat() / FADE_MS
         if (fade > 0) {
-            val end = Renderer.frame(data, view, Renderer.STILL_TIME)
+            val end = Renderer.frame(data, view, Renderer.STILL_TIME, show = show())
             for (i in frame.indices) frame[i] += (end[i] - frame[i]) * fade
         }
         draw(Renderer.toLed(frame, maxLed()))
@@ -106,7 +112,11 @@ class ToyController(
     }
 
     private fun artFor(data: Weather?) =
-        if (device == Device.PHONE_3 && view == View.NOW && picture()) data?.let { art(it.condition) } else null
+        if (device == Device.PHONE_3 && view == View.NOW && show() != Show.TEMP) {
+            data?.let { art(it.condition) }
+        } else {
+            null
+        }
 
     private fun still() {
         scheduler.cancel()
@@ -116,7 +126,7 @@ class ToyController(
                 BrightnessTest.frame(testPage, device)
             } else {
                 val data = weather()
-                Renderer.ledFrame(data, view, Renderer.STILL_TIME, maxLed(), artFor(data), picture(), device)
+                Renderer.ledFrame(data, view, Renderer.STILL_TIME, maxLed(), artFor(data), show(), device)
             },
         )
     }

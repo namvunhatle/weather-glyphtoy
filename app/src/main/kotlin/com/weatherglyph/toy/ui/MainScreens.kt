@@ -1,17 +1,10 @@
 package com.weatherglyph.toy.ui
 
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.heightIn
@@ -21,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.text.appendInlineContent
@@ -29,6 +21,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -39,6 +32,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -51,6 +45,7 @@ import androidx.compose.ui.text.PlaceholderVerticalAlign
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.weatherglyph.toy.Age
@@ -60,6 +55,7 @@ import com.weatherglyph.toy.R
 import com.weatherglyph.toy.ageOf
 import com.weatherglyph.toy.cause
 import com.weatherglyph.toy.core.Device
+import com.weatherglyph.toy.core.Show
 import com.weatherglyph.toy.core.TempUnit
 import com.weatherglyph.toy.core.View
 import com.weatherglyph.toy.core.Weather
@@ -95,13 +91,13 @@ fun HomeScreen(state: AppState, actions: Actions) = Page(top = 0.dp) {
     PhoneBack(state.device, Modifier.fullBleed()) { place ->
         Matrix(
             weather,
-            description(weather, view, state.picture),
+            description(weather, view, state.show),
             state.motion,
             place,
             view,
             clickLabel = if (views) stringResource(R.string.show_view, stringResource(name(next))) else null,
             onClick = showNext,
-            picture = state.picture,
+            show = state.show,
             device = state.device,
         )
     }
@@ -132,13 +128,7 @@ fun HomeScreen(state: AppState, actions: Actions) = Page(top = 0.dp) {
         ) {
             Place(state)
         }
-        // The whole row is the switch.
-        Line(
-            stringResource(R.string.weather_picture),
-            Modifier.toggleable(state.picture, role = Role.Switch, onValueChange = actions.setPicture),
-        ) {
-            Toggle(state.picture, state.motion)
-        }
+        Line(stringResource(R.string.show), padding = Space.xs) { Shows(state.show, actions.setShow) }
         Line(stringResource(R.string.temperature_unit), padding = Space.xs) { Units(state.unit, actions.setUnit) }
         Line(
             stringResource(R.string.toy_setup),
@@ -183,30 +173,6 @@ private fun Place(state: AppState) {
     }
 }
 
-/** A switch as drawn. The row around it takes the taps and says the state. */
-@Composable
-private fun Toggle(on: Boolean, motion: Boolean) {
-    val at by animateDpAsState(if (on) 26.dp else 6.dp, if (motion) tween(150) else snap(), label = "switch")
-    Canvas(Modifier.size(48.dp, 28.dp)) {
-        val round = CornerRadius(size.height / 2)
-        if (on) {
-            drawRoundRect(Palette.foreground, cornerRadius = round)
-        } else {
-            val edge = 2.dp.toPx()
-            drawRoundRect(
-                Palette.radio, Offset(edge / 2, edge / 2), Size(size.width - edge, size.height - edge), round,
-                style = Stroke(edge),
-            )
-        }
-        val thumb = 16.dp.toPx()
-        drawCircle(
-            if (on) Palette.background else Palette.radio,
-            radius = thumb / 2,
-            center = Offset(at.toPx() + thumb / 2, size.height / 2),
-        )
-    }
-}
-
 private fun name(view: View) = when (view) {
     View.NOW -> R.string.view_now
     View.NEXT -> R.string.view_next
@@ -214,13 +180,17 @@ private fun name(view: View) = when (view) {
 }
 
 @Composable
-private fun description(weather: Weather?, view: View, picture: Boolean): String {
+private fun description(weather: Weather?, view: View, show: Show): String {
     if (weather == null) return stringResource(R.string.never_updated)
     val high = weather.high
     val low = weather.low
     return when {
-        view == View.NOW && !picture -> stringResource(
+        view == View.NOW && show == Show.TEMP -> stringResource(
             if (weather.old) R.string.matrix_temperature_old else R.string.matrix_temperature, weather.temp,
+        )
+        view == View.NOW && show == Show.WEATHER -> stringResource(
+            if (weather.old) R.string.matrix_weather_old else R.string.matrix_weather,
+            stringResource(label(weather.condition)),
         )
         view == View.NOW -> stringResource(
             if (weather.old) R.string.matrix_old else R.string.matrix_now,
@@ -311,51 +281,104 @@ private fun Fix(state: AppState, cause: Cause, actions: Actions) {
     }
 }
 
-/**
- * The two units in one button, the chosen side filled. Each side is its own target of at least 48, and the
- * outline drawn behind them is lower than the targets.
- */
+/** Which of the weather and the temperature the matrix shows. */
+@Composable
+private fun Shows(chosen: Show, onChoose: (Show) -> Unit) {
+    val both = stringResource(R.string.show_both)
+    val weather = stringResource(R.string.show_weather)
+    val temp = stringResource(R.string.show_temp)
+    val temperature = stringResource(R.string.show_temp_spoken)
+    Segments(
+        Show.entries, chosen, onChoose,
+        text = { when (it) { Show.BOTH -> both; Show.WEATHER -> weather; Show.TEMP -> temp } },
+        spoken = { temperature.takeIf { _ -> it == Show.TEMP } },
+    )
+}
+
 @Composable
 private fun Units(chosen: TempUnit, onChoose: (TempUnit) -> Unit) {
-    Row(
-        Modifier.drawBehind {
+    val celsius = stringResource(R.string.celsius)
+    val fahrenheit = stringResource(R.string.fahrenheit)
+    Segments(
+        TempUnit.entries, chosen, onChoose,
+        text = { if (it == TempUnit.CELSIUS) "°C" else "°F" },
+        spoken = { if (it == TempUnit.CELSIUS) celsius else fahrenheit },
+    )
+}
+
+/**
+ * The choices in one button, the chosen one filled. Each is its own target of at least 48, and the outline
+ * drawn behind them is lower than the targets. They stand in a line, or under each other when even the whole
+ * width of the screen is too narrow for that, as with very large text. [spoken] is what TalkBack says where the
+ * [text] on screen is not enough.
+ */
+@Composable
+private fun <T> Segments(
+    choices: List<T>,
+    chosen: T,
+    onChoose: (T) -> Unit,
+    text: (T) -> String,
+    spoken: (T) -> String?,
+) {
+    var stacked by remember { mutableStateOf(false) }
+    Layout(
+        content = {
+            choices.forEachIndexed { i, choice ->
+                val said = spoken(choice)
+                val start = if (stacked || i == 0) 3.dp else 0.dp
+                val end = if (stacked || i == choices.lastIndex) 3.dp else 0.dp
+                Box(
+                    Modifier.widthIn(min = 48.dp).heightIn(min = 48.dp)
+                        .selectable(choice == chosen, role = Role.RadioButton, onClick = { onChoose(choice) })
+                        .semantics { if (said != null) contentDescription = said }
+                        .padding(start = start, end = end, top = 10.dp, bottom = 10.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Box(
+                        Modifier.widthIn(min = 45.dp).heightIn(min = 28.dp)
+                            .background(if (choice == chosen) Palette.foreground else Color.Transparent, CircleShape)
+                            .padding(horizontal = Space.s),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text(choice),
+                            style = if (choice == chosen) {
+                                Type.medium.copy(color = Palette.background)
+                            } else {
+                                Type.body.copy(color = Palette.muted)
+                            },
+                        )
+                    }
+                }
+            }
+        },
+        modifier = Modifier.drawBehind {
             val line = 1.dp.toPx()
             val inset = 7.dp.toPx()
             val height = size.height - 2 * inset
             drawRoundRect(
                 Palette.border, Offset(line / 2, inset + line / 2), Size(size.width - line, height - line),
-                CornerRadius(height / 2), style = Stroke(line),
+                CornerRadius(if (stacked) 24.dp.toPx() else height / 2), style = Stroke(line),
             )
-        }.height(IntrinsicSize.Min).selectableGroup(),
-    ) {
-        TempUnit.entries.forEach { unit ->
-            val first = unit == TempUnit.CELSIUS
-            val spoken = stringResource(if (first) R.string.celsius else R.string.fahrenheit)
-            Box(
-                Modifier.widthIn(min = 48.dp).heightIn(min = 48.dp).fillMaxHeight()
-                    .selectable(unit == chosen, role = Role.RadioButton, onClick = { onChoose(unit) })
-                    .semantics { contentDescription = spoken }
-                    .padding(
-                        start = if (first) 3.dp else 0.dp, end = if (first) 0.dp else 3.dp,
-                        top = 10.dp, bottom = 10.dp,
-                    ),
-                contentAlignment = Alignment.Center,
-            ) {
-                Box(
-                    Modifier.widthIn(min = 45.dp).heightIn(min = 28.dp)
-                        .background(if (unit == chosen) Palette.foreground else Color.Transparent, CircleShape)
-                        .padding(horizontal = Space.s),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        if (first) "°C" else "°F",
-                        style = if (unit == chosen) {
-                            Type.medium.copy(color = Palette.background)
-                        } else {
-                            Type.body.copy(color = Palette.muted)
-                        },
-                    )
-                }
+        }.selectableGroup(),
+    ) { measurables, constraints ->
+        val widths = measurables.map { it.maxIntrinsicWidth(Constraints.Infinity) }
+        val column = widths.sum() > constraints.maxWidth
+        val placed = if (column) {
+            val width = widths.max().coerceAtMost(constraints.maxWidth)
+            measurables.map { it.measure(Constraints(minWidth = width, maxWidth = width)) }
+        } else {
+            val height = measurables.indices.maxOf { measurables[it].maxIntrinsicHeight(widths[it]) }
+            measurables.map { it.measure(Constraints(minHeight = height, maxHeight = height)) }
+        }
+        val width = if (column) placed.maxOf { it.width } else placed.sumOf { it.width }
+        val height = if (column) placed.sumOf { it.height } else placed.maxOf { it.height }
+        layout(width, height) {
+            stacked = column
+            var at = 0
+            placed.forEach {
+                if (column) it.place(0, at) else it.place(at, 0)
+                at += if (column) it.height else it.width
             }
         }
     }

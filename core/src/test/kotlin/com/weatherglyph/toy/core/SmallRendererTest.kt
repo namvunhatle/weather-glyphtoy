@@ -14,7 +14,8 @@ import javax.imageio.ImageIO
 /**
  * The 13x13 drawing of the Phone (4a) Pro. resources/frames13.txt was made from the approved drawings
  * (glyph13.json for icons and digits, small13.py for positions and brightness), not from the Kotlin: a
- * condition (OFF for "Weather picture: Off"), a temperature and 169 dots, '#' full, 'o' 0.6 and '+' 0.35.
+ * condition (OFF for "Show: Temp"), a temperature and 169 dots, '#' full, 'o' 0.6 and '+' 0.35. Since then the
+ * temperature under the icon, from row 7 down, has been dimmed to 0.5.
  */
 class SmallRendererTest {
     private val values = mapOf('.' to 0f, '#' to 1f, 'o' to 0.6f, '+' to 0.35f)
@@ -22,7 +23,7 @@ class SmallRendererTest {
     private fun weather(condition: Condition, temp: Int, old: Boolean = false) = sampleWeather(condition, temp, old)
 
     private fun draw(weather: Weather?, picture: Boolean = true) =
-        Renderer.frame(weather, picture = picture, device = Device.PHONE_4A_PRO)
+        Renderer.frame(weather, show = if (picture) Show.BOTH else Show.TEMP, device = Device.PHONE_4A_PRO)
 
     private fun lit(frame: FloatArray) = frame.indices.filter { frame[it] > 0f }
     private fun rows(frame: FloatArray) = lit(frame).map { it / 13 }.toSet()
@@ -37,7 +38,8 @@ class SmallRendererTest {
             val condition = if (picture) Condition.valueOf(name) else Condition.RAIN
             seen += name
             assertArrayEquals(
-                "$name $temp", FloatArray(169) { values.getValue(dots[it]) },
+                "$name $temp",
+                FloatArray(169) { values.getValue(dots[it]).let { v -> if (picture && it >= 7 * 13 && v > 0) 0.5f else v } },
                 draw(weather(condition, temp.toInt()), picture), 0f,
             )
         }
@@ -116,14 +118,14 @@ class SmallRendererTest {
         val scheduler = ToyControllerTest.FakeScheduler()
         val drawn = mutableListOf<IntArray>()
         var data: Weather? = weather(Condition.RAIN, 24)
-        var picture = true
+        var show = Show.BOTH
         val toy = ToyController(
             scheduler, { data }, { true }, { drawn += it },
             art = { error("Nothing's pictures are not for this matrix") },
-            picture = { picture },
+            show = { show },
             device = Device.PHONE_4A_PRO,
         )
-        fun still() = Renderer.ledFrame(data, picture = picture, device = Device.PHONE_4A_PRO)
+        fun still() = Renderer.ledFrame(data, show = show, device = Device.PHONE_4A_PRO)
         toy.start()
         assertArrayEquals(still(), drawn.single())
         assertTrue(scheduler.queue.isEmpty())
@@ -133,7 +135,7 @@ class SmallRendererTest {
         data = null
         toy.aod()
         assertArrayEquals(still(), drawn.last())
-        picture = false
+        show = Show.TEMP
         data = weather(Condition.SNOW, -4)
         toy.dataChanged()
         assertArrayEquals(still(), drawn.last())

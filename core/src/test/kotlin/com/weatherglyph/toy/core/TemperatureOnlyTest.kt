@@ -7,12 +7,12 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.abs
 
-/** "Weather picture: Off": the temperature alone. */
+/** "Show: Temp": the temperature alone. */
 class TemperatureOnlyTest {
     private val size = Renderer.SIZE
 
     private fun weather(temp: Int, old: Boolean = false) = sampleWeather(Condition.RAIN, temp, old)
-    private fun off(weather: Weather?, view: View = View.NOW) = Renderer.frame(weather, view, picture = false)
+    private fun off(weather: Weather?, view: View = View.NOW) = Renderer.frame(weather, view, show = Show.TEMP)
     private fun lit(frame: FloatArray) = frame.indices.filter { frame[it] > 0 }.map { it % size to it / size }
 
     /** Every dot the group should have: digits, minus and ring, whether or not the circle would cut them. */
@@ -34,7 +34,7 @@ class TemperatureOnlyTest {
 
     @Test
     fun everyValueIsWholeInsideTheCircleAndCentred() {
-        for (temp in -40..125) {
+        for (temp in -99..199) {
             val frame = off(weather(temp))
             val lit = lit(frame)
             // Nothing is lost outside the round matrix.
@@ -84,13 +84,13 @@ class TemperatureOnlyTest {
     private val scheduler = FakeScheduler()
     private val drawn = mutableListOf<IntArray>()
     private var data: Weather? = weather(24)
-    private var picture = false
+    private var show = Show.TEMP
     private val art = Art.parse("GWF2".toByteArray() + byteArrayOf(2, 1, 0, 2, 0, 100) + byteArrayOf(-1, 0, 0, -1))!!
     private val toy = ToyController(
-        scheduler, { data }, { true }, { drawn += it }, art = { art }, picture = { picture },
+        scheduler, { data }, { true }, { drawn += it }, art = { art }, show = { show },
     )
 
-    private fun shown() = Renderer.ledFrame(data, toy.view, picture = false)
+    private fun shown() = Renderer.ledFrame(data, toy.view, show = Show.TEMP)
 
     @Test
     fun nothingIsScheduledOnSelectionLongPressOrAlwaysOn() {
@@ -113,15 +113,15 @@ class TemperatureOnlyTest {
     }
 
     @Test
-    fun turningThePictureOffCutsAnIntroAndOnAgainShowsIt() {
-        picture = true
+    fun turningToTempCutsAnIntroAndBackShowsThePicture() {
+        show = Show.BOTH
         toy.start()
         assertTrue(scheduler.queue.isNotEmpty())
-        picture = false
+        show = Show.TEMP
         toy.dataChanged()
         assertTrue(scheduler.queue.isEmpty())
         assertArrayEquals(shown(), drawn.last())
-        picture = true
+        show = Show.BOTH
         toy.dataChanged()
         assertArrayEquals(Renderer.ledFrame(data, art = art), drawn.last())
     }

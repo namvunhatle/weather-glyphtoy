@@ -12,8 +12,8 @@ class DigitsTest {
         String(CharArray(width) { if (frame[(y + row) * size + x + it] > 0) '#' else '.' })
     }
 
-    private fun frame(temp: Int, view: View = View.NOW, picture: Boolean = false) =
-        Renderer.frame(sampleWeather(Condition.RAIN, temp, false), view, picture = picture)
+    private fun frame(temp: Int, view: View = View.NOW, show: Show = Show.TEMP) =
+        Renderer.frame(sampleWeather(Condition.RAIN, temp, false), view, show = show)
 
     @Test
     fun largeDigitsAndRing() {
@@ -38,12 +38,12 @@ class DigitsTest {
     @Test
     fun smallDigitsUnderThePictureAndInHighAndLow() {
         for (d in 0..9) {
+            // One 3x5 digit at column 11 and the dot of the degree one column after it.
+            val now = frame(d, show = Show.BOTH)
+            assertEquals("$d", Renderer.D3.getValue('0' + d).map { if (it == '1') '#' else '.' }.joinToString("").chunked(3), read(now, 11, 16, 3, 5))
+            assertEquals(listOf("#..", "...", "...", "...", "..."), read(now, 15, 16, 3, 5))
             val width = if (d == 1) 3 else 5
             assertEquals(width, Glyphs.D5[d][0].length)
-            val now = frame(d, picture = true)
-            val x = if (d == 1) 10 else 9
-            assertEquals("$d", Glyphs.D5[d], read(now, x, 14, width, 7))
-            assertEquals(Glyphs.DEGREE, read(now, x + width + 1, 14, 3, 3))
             // High is the temperature and 4, low is it less 3.
             val views = Renderer.frame(Weather(Condition.RAIN, 0, emptyList(), high = d, low = d), View.HILO)
             assertEquals("$d", Glyphs.D5[d], read(views, 10, 4, width, 7))
@@ -62,9 +62,6 @@ class DigitsTest {
         fun dots(temp: Int) = temp.toString().sumOf { if (it == '-') 3 else Glyphs.count(Glyphs.D5[it - '0']) }
         val arrows = 2 * "001000111011111".count { it == '1' }
         for (temp in -40..125) {
-            val now = frame(temp, picture = true)
-            // Rows from 14 down are the temperature's.
-            assertEquals("$temp", dots(temp) + Glyphs.count(Glyphs.DEGREE), now.drop(14 * size).count { it > 0 })
             // Two digits are drawn large enough to use these; others use the little font, checked elsewhere.
             if (temp in 0..99) {
                 val both = Renderer.frame(Weather(Condition.RAIN, 0, emptyList(), high = temp, low = temp), View.HILO)

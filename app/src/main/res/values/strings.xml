@@ -76,9 +76,15 @@
 
     <string name="location">Location</string>
     <string name="toy_setup">Toy setup</string>
-    <string name="weather_picture">Weather picture</string>
     <string name="on">On</string>
     <string name="off">Off</string>
+    <string name="show">Show</string>
+    <string name="show_both">Both</string>
+    <string name="show_weather">Weather</string>
+    <string name="show_temp">Temp</string>
+    <string name="show_temp_spoken">Temperature</string>
+    <string name="matrix_weather">%1$s</string>
+    <string name="matrix_weather_old">Old reading, %1$s</string>
     <string name="matrix_temperature">%1$d degrees</string>
     <string name="matrix_temperature_old">Old reading, %1$d degrees</string>
     <string name="temperature_unit">Temperature unit</string>

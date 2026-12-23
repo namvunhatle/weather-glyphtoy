@@ -114,7 +114,7 @@ class WeatherToyService : Service() {
         maxLed = { store.load().maxLed },
         brightnessTest = { store.load().brightnessTest },
         art = { art[it] },
-        picture = { store.load().picture },
+        show = { store.load().show },
         device = device,
     )
 

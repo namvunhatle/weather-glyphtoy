@@ -100,7 +100,7 @@ class Phone4aProTest {
             compose.onNodeWithContentDescription("No reading yet").assert(image).assertHasNoClickAction()
             for (dot in listOf("dot-on-0", "dot-1", "dot-2")) compose.onNodeWithTag(dot).assertDoesNotExist()
             shows("Temperature unit")
-            shows("Weather picture")
+            shows("Show")
         }
     }
 

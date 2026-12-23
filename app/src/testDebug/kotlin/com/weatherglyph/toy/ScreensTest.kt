@@ -27,6 +27,7 @@ import com.weatherglyph.toy.core.MINUTE_MS
 import com.weatherglyph.toy.core.Place
 import com.weatherglyph.toy.core.Problem
 import com.weatherglyph.toy.core.Reading
+import com.weatherglyph.toy.core.Show
 import com.weatherglyph.toy.ui.Actions
 import com.weatherglyph.toy.ui.AppState
 import com.weatherglyph.toy.ui.AppTheme
@@ -149,7 +150,9 @@ class ScreensTest(private val width: Int, private val fontScale: Float, private 
 
     @Test fun home() = shot("3-home") { HomeScreen(fresh, Actions()) }
 
-    @Test fun homePictureOff() = shot("3-home-picture-off") { HomeScreen(fresh.copy(picture = false), Actions()) }
+    @Test fun homeWeather() = shot("3-home-weather") { HomeScreen(fresh.copy(show = Show.WEATHER), Actions()) }
+
+    @Test fun homeTemp() = shot("3-home-temp") { HomeScreen(fresh.copy(show = Show.TEMP), Actions()) }
 
     @Test fun homeNext() = shot("3-home-next", "Rain, 24 degrees") { HomeScreen(fresh, Actions()) }
 
@@ -224,8 +227,10 @@ class ScreensTest(private val width: Int, private val fontScale: Float, private 
 
     @Test fun proHome() = shot("4a-pro-3-home") { HomeScreen(proFresh, Actions()) }
 
-    @Test fun proHomePictureOff() =
-        shot("4a-pro-3-home-picture-off") { HomeScreen(proFresh.copy(picture = false), Actions()) }
+    @Test fun proHomeWeather() =
+        shot("4a-pro-3-home-weather") { HomeScreen(proFresh.copy(show = Show.WEATHER), Actions()) }
+
+    @Test fun proHomeTemp() = shot("4a-pro-3-home-temp") { HomeScreen(proFresh.copy(show = Show.TEMP), Actions()) }
 
     @Test fun proHomeEmpty() = shot("4a-pro-3-home-empty") { HomeScreen(pro, Actions()) }
 

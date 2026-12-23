@@ -280,7 +280,7 @@ class MainActivity : ComponentActivity() {
             },
             openTestTools = if (BuildConfig.DEBUG) ({ go(Screen.TEST_TOOLS) }) else null,
             setUnit = { save(store.load().copy(unit = it)) },
-            setPicture = { save(store.load().copy(picture = it)) },
+            setShow = { save(store.load().copy(show = it)) },
             updateNow = ::updateNow,
         )
     }
@@ -359,7 +359,7 @@ class MainActivity : ComponentActivity() {
             problem = live.store.attempts.problem,
             city = live.store.city,
             unit = choice.unit,
-            picture = choice.picture,
+            show = choice.show,
             sample = choice.takeIf { !it.live },
             approximateAllowed = granted(ACCESS_COARSE_LOCATION),
             alwaysAllowed = granted(ACCESS_BACKGROUND_LOCATION),

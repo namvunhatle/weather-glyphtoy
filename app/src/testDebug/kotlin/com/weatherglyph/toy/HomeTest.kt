@@ -14,12 +14,11 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsNotSelected
-import androidx.compose.ui.test.assertIsOff
-import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -44,6 +43,7 @@ import com.weatherglyph.toy.core.Place
 import com.weatherglyph.toy.core.Problem
 import com.weatherglyph.toy.core.Reading
 import com.weatherglyph.toy.core.Renderer
+import com.weatherglyph.toy.core.Show
 import com.weatherglyph.toy.core.TempUnit
 import com.weatherglyph.toy.core.ToyController
 import com.weatherglyph.toy.core.View
@@ -170,30 +170,89 @@ class HomeTest {
     }
 
     @Test
-    fun `the weather picture is a switch, between Location and the unit`() {
-        var chosen: Boolean? = null
-        show(state, Actions(setPicture = { chosen = it }))
-        val row = compose.onNodeWithText("Weather picture")
-        row.assertIsOn().assert(role(Role.Switch)).assertHeightIsAtLeast(48.dp)
-        row.performScrollTo().performClick()
-        assertEquals(false, chosen)
-        val bounds = row.getUnclippedBoundsInRoot()
+    fun `Show has three radio buttons, between Location and the unit, and the chosen one is selected`() {
+        var shown by mutableStateOf(state)
+        val chosen = mutableListOf<Show>()
+        compose.setContent { AppTheme { HomeScreen(shown, Actions(setShow = { chosen += it })) } }
+        val parts = listOf(
+            compose.onNodeWithText("Both"), compose.onNodeWithText("Weather"),
+            compose.onNodeWithContentDescription("Temperature"),
+        )
+        parts.forEach {
+            it.assert(role(Role.RadioButton)).assertHeightIsAtLeast(48.dp).assertWidthIsAtLeast(48.dp)
+        }
+        for (show in Show.entries) {
+            shown = state.copy(show = show)
+            compose.waitForIdle()
+            Show.entries.forEach { if (it == show) parts[it.ordinal].assertIsSelected() else parts[it.ordinal].assertIsNotSelected() }
+        }
+        parts.forEach { it.performScrollTo().performClick() }
+        assertEquals(Show.entries.toList(), chosen)
+        val bounds = parts[0].getUnclippedBoundsInRoot()
         assertTrue(bounds.bottom <= compose.onNodeWithText("Temperature unit").getUnclippedBoundsInRoot().top)
         assertTrue(bounds.top >= compose.onNodeWithText("Location").getUnclippedBoundsInRoot().bottom)
+        compose.onNodeWithText("Weather picture").assertDoesNotExist()
     }
 
     @Test
-    fun `without a picture the switch is off and the matrix is described by its temperature`() {
-        show(state.copy(picture = false))
-        compose.onNodeWithContentDescription("20 degrees").assertExists()
-        compose.onNodeWithText("Weather picture").assertIsOff()
+    fun `the matrix is described by what it shows`() {
+        var shown by mutableStateOf(state)
+        compose.setContent { AppTheme { HomeScreen(shown, Actions()) } }
+        fun says(both: String, weather: String, temp: String) = listOf(both, weather, temp).forEachIndexed { i, text ->
+            shown = shown.copy(show = Show.entries[i])
+            compose.waitForIdle()
+            compose.onNodeWithContentDescription(text).assertExists()
+        }
+        says("Rain, 20 degrees", "Rain", "20 degrees")
+        shown = old
+        says("Old reading, Rain, 20 degrees", "Old reading, Rain", "Old reading, 20 degrees")
+        shown = state.copy(reading = null)
+        says("No reading yet", "No reading yet", "No reading yet")
     }
 
-    @Test
-    fun `without a picture an old reading says so`() {
-        show(old.copy(picture = false))
-        compose.onNodeWithContentDescription("Old reading, 20 degrees").assertExists()
+    /**
+     * Every part of "Show" is whole, inside the screen and apart from the others, its text on one line. With
+     * [inALine] the title and the three parts stand beside each other.
+     */
+    private fun showFits(fontScale: Float, inALine: Boolean) {
+        show(state, fontScale = fontScale)
+        val screen = compose.onNode(isRoot()).getUnclippedBoundsInRoot()
+        val parts = listOf("Both", "Weather", "Temp").map {
+            val result = layout(it)
+            assertEquals(it, 1, result.lineCount)
+            assertTrue(it, result.getLineRight(0) - result.getLineLeft(0) <= result.size.width + 1f)
+            val text = compose.onNodeWithText(it, useUnmergedTree = true)
+            val bounds = text.getUnclippedBoundsInRoot()
+            assertTrue(it, bounds.left >= screen.left && bounds.right <= screen.right)
+            assertTrue(it, text.fetchSemanticsNode().size.width >= result.getLineRight(0) - result.getLineLeft(0) - 1f)
+            assertTrue(it, text.fetchSemanticsNode().size.height >= result.size.height)
+            bounds
+        }
+        parts.zipWithNext { a, b -> assertTrue(a.right <= b.left || a.bottom <= b.top) }
+        val title = compose.onNodeWithText("Show", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        assertTrue(parts.all { it.left >= title.right || it.top >= title.bottom })
+        if (inALine) {
+            assertTrue(parts.all { it.top < title.bottom && it.bottom > title.top && it.left > title.right })
+        }
     }
+
+    @Test @Config(qualifiers = "+w320dp")
+    fun `Show fits at 320dp`() = showFits(1f, inALine = false)
+
+    @Test
+    fun `Show is one line at 360dp`() = showFits(1f, inALine = true)
+
+    @Test @Config(qualifiers = "+w412dp")
+    fun `Show is one line at 412dp`() = showFits(1f, inALine = true)
+
+    @Test @Config(qualifiers = "+w320dp")
+    fun `Show is never clipped at 320dp with large text`() = showFits(2f, inALine = false)
+
+    @Test
+    fun `Show is never clipped at 360dp with large text`() = showFits(2f, inALine = false)
+
+    @Test @Config(qualifiers = "+w412dp")
+    fun `Show is never clipped at 412dp with large text`() = showFits(2f, inALine = false)
 
     @Test
     fun `the unit has two sides, the chosen one selected`() {
@@ -268,20 +327,19 @@ class HomeTest {
     }
 
     @Test
-    fun `turning the picture off redraws the matrix at once`() {
-        var picture by mutableStateOf(true)
+    fun `changing what is shown redraws the matrix at once`() {
+        var chosen by mutableStateOf(Show.BOTH)
         var frame = IntArray(0)
         compose.setContent {
             CompositionLocalProvider(LocalArt provides { art }) {
-                frame = toyFrame(weather, View.NOW, true, picture)
+                frame = toyFrame(weather, View.NOW, true, chosen)
             }
         }
-        picture = false
-        compose.waitForIdle()
-        assertArrayEquals(Renderer.ledFrame(weather, picture = false), frame)
-        picture = true
-        compose.waitForIdle()
-        assertArrayEquals(Renderer.ledFrame(weather, art = art), frame)
+        for (show in listOf(Show.TEMP, Show.WEATHER, Show.BOTH)) {
+            chosen = show
+            compose.waitForIdle()
+            assertArrayEquals(show.name, Renderer.ledFrame(weather, art = art, show = show), frame)
+        }
     }
 
     private fun role(role: Role) = SemanticsMatcher.expectValue(SemanticsProperties.Role, role)
@@ -308,7 +366,7 @@ class HomeTest {
     fun `at 360dp every row and the credit stay on one line`() {
         show(state)
         listOf(
-            "Location", "Current", "Weather picture", "Temperature unit", "°C", "°F", "Toy setup",
+            "Location", "Current", "Show", "Both", "Weather", "Temp", "Temperature unit", "°C", "°F", "Toy setup",
             "Weather data by Open-Meteo.com, CC BY 4.0",
         ).forEach {
             assertEquals(it, 1, layout(it).lineCount)
@@ -323,14 +381,14 @@ class HomeTest {
 
     @Test
     fun `switching a choice moves no text`() {
-        var picture by mutableStateOf(true)
+        var chosen by mutableStateOf(Show.BOTH)
         var unit by mutableStateOf(TempUnit.CELSIUS)
-        compose.setContent { AppTheme { HomeScreen(state.copy(picture = picture, unit = unit), Actions()) } }
-        fun places() = listOf("Weather picture", "Temperature unit", "°C", "°F", "Toy setup").map {
+        compose.setContent { AppTheme { HomeScreen(state.copy(show = chosen, unit = unit), Actions()) } }
+        fun places() = listOf("Show", "Both", "Weather", "Temp", "Temperature unit", "°C", "°F", "Toy setup").map {
             compose.onNodeWithText(it, useUnmergedTree = true).getUnclippedBoundsInRoot()
         }
         val before = places()
-        picture = false
+        chosen = Show.TEMP
         unit = TempUnit.FAHRENHEIT
         compose.waitForIdle()
         assertEquals(before, places())

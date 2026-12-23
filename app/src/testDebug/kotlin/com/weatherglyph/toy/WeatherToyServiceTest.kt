@@ -10,6 +10,7 @@ import com.nothing.ketchum.GlyphMatrixManager
 import com.nothing.ketchum.GlyphToy
 import com.weatherglyph.toy.core.Device
 import com.weatherglyph.toy.core.Renderer
+import com.weatherglyph.toy.core.Show
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -122,7 +123,7 @@ class WeatherToyServiceTest {
         store.save(store.load().copy(brightnessTest = true))
         idle()
         send(GlyphToy.EVENT_CHANGE)
-        store.save(store.load().copy(brightnessTest = false, picture = false))
+        store.save(store.load().copy(brightnessTest = false, show = Show.TEMP))
         idle()
         service.get().onUnbind(intent)
         idle()

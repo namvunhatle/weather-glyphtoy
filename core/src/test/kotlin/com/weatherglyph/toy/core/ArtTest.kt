@@ -27,14 +27,14 @@ class ArtTest {
     }
 
     @Test
-    fun centresTheLastFramesLitRowsOnRow7() {
-        // Lit rows 4..10 are 7 high: they start at 7 - 3 = 4 on the matrix, whatever the earlier frames do.
-        assertEquals(0, Art.parse(gwf(12, 12, 96, rows(0), rows(4, 10)))!!.top)
-        // Lit rows 0..5 are 6 high and start at 7 - 3 = 4.
-        assertEquals(4, Art.parse(gwf(12, 12, 96, rows(0, 5)))!!.top)
-        // Very faint pixels do not count.
-        val faint = rows(4, 10).also { it[0] = 20 }
-        assertEquals(0, Art.parse(gwf(12, 12, 96, faint))!!.top)
+    fun centresTheLastFramesLitAreaOnColumn12Row8() {
+        // Rows 4..10 have their middle at 7, whatever the earlier frames do; all 12 columns have theirs at 6.
+        val art = Art.parse(gwf(12, 12, 96, rows(0), rows(4, 10)))!!
+        assertEquals(6 to 1, art.left to art.top)
+        // An even number of rows leaves the extra one above.
+        assertEquals(5, Art.parse(gwf(12, 12, 96, rows(0, 5)))!!.top)
+        // Faint pixels are part of the area too.
+        assertEquals(3, Art.parse(gwf(12, 12, 96, rows(4, 10).also { it[0] = 20 }))!!.top)
     }
 
     @Test
@@ -52,6 +52,7 @@ class ArtTest {
         assertNull("no frames", Art.parse(good.copyOf(10).also { it[7] = 0 }))
         assertNull("no duration", Art.parse(with(9, 0)))
         assertNull("nothing visible", Art.parse(gwf(12, 12, 96, rows(5), rows())))
+        assertNull("only faint", Art.parse(gwf(12, 12, 96, IntArray(144) { 20 })))
         val random = Random(1)
         repeat(2000) { Art.parse("GWF2".toByteArray() + random.nextBytes(random.nextInt(0, 300))) }
     }
@@ -65,18 +66,26 @@ class ArtTest {
         val art = Art.parse(gwf(12, 12, 96, pixels))!!
         val weather = sampleWeather(Condition.RAIN, 24, false)
         val frame = Renderer.frame(weather, art = art)
-        // Lit rows 0..11 are 12 high, so they start at row 1.
-        assertEquals(1f, frame[1 * 25 + 7], 0f)
-        assertEquals(128 / 255f, frame[12 * 25 + 17], 1e-6f)
-        val lit = (0 until 13 * 25).count { frame[it] > 0 }
+        // Lit columns 1..11 and rows 0..11, both with their middle rounded up to 6.
+        assertEquals(1f, frame[2 * 25 + 7], 0f)
+        assertEquals(128 / 255f, frame[13 * 25 + 17], 1e-6f)
+        val lit = (0 until 15 * 25).count { frame[it] > 0 }
         assertEquals(2, lit)
         // The temperature below is untouched, and the other views ignore the picture.
         val ours = Renderer.frame(weather)
-        assertArrayEquals(ours.copyOfRange(14 * 25, 625), frame.copyOfRange(14 * 25, 625), 0f)
+        assertArrayEquals(ours.copyOfRange(15 * 25, 625), frame.copyOfRange(15 * 25, 625), 0f)
         for (view in listOf(View.NEXT, View.HILO)) {
             assertArrayEquals(Renderer.frame(weather, view), Renderer.frame(weather, view, art = art), 0f)
         }
-        assertEquals(0.36f, Renderer.frame(weather.copy(old = true), art = art)[1 * 25 + 7], 1e-6f)
+        assertEquals(0.36f, Renderer.frame(weather.copy(old = true), art = art)[2 * 25 + 7], 1e-6f)
+    }
+
+    @Test
+    fun aPictureTooTallForItsPlaceStopsAboveTheTemperature() {
+        // The last frame puts the file's first row on matrix row 8, so rows 7 to 11 of the file have no place.
+        val art = Art.parse(gwf(12, 12, 96, IntArray(144) { 255 }, rows(0)))!!
+        val frame = Renderer.frame(sampleWeather(Condition.RAIN, 24, false), art = art, artFrame = 0)
+        assertEquals(setOf(8, 9, 10, 11, 12, 13, 14, 16, 17, 18, 19, 20), (0 until 625).filter { frame[it] > 0 }.map { it / 25 }.toSet())
     }
 
     @Test

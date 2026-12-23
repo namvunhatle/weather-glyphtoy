@@ -6,6 +6,7 @@ import com.weatherglyph.toy.core.Device
 import com.weatherglyph.toy.core.Place
 import com.weatherglyph.toy.core.Problem
 import com.weatherglyph.toy.core.Reading
+import com.weatherglyph.toy.core.Show
 import com.weatherglyph.toy.core.TempUnit
 
 /** Everything the screens show. Read again whenever something may have changed. */
@@ -17,8 +18,8 @@ data class AppState(
     val problem: Problem? = null,
     val city: City? = null,
     val unit: TempUnit = TempUnit.CELSIUS,
-    /** The "Weather picture" row. */
-    val picture: Boolean = true,
+    /** The "Show" row. */
+    val show: Show = Show.BOTH,
     /** Set in the test tools when the toy shows sample weather instead of the reading. */
     val sample: DebugChoice? = null,
     val approximateAllowed: Boolean = false,
@@ -67,6 +68,6 @@ class Actions(
     val openLocation: () -> Unit = {},
     val openTestTools: (() -> Unit)? = null,
     val setUnit: (TempUnit) -> Unit = {},
-    val setPicture: (Boolean) -> Unit = {},
+    val setShow: (Show) -> Unit = {},
     val updateNow: () -> Unit = {},
 )

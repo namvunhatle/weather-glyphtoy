@@ -3,11 +3,29 @@ package com.weatherglyph.toy.core
 import kotlin.math.abs
 
 /**
- * The 13x13 drawing of the Phone (4a) Pro, as approved: one still view, the weather above the temperature, or
- * with "Weather picture: Off" the temperature alone. In a drawing '#' is full, 'o' 0.6 and '+' 0.35.
+ * The 13x13 drawing of the Phone (4a) Pro, as approved: one still view, which by the "Show" setting is the
+ * weather above a dimmer temperature, the weather alone, or the temperature alone. In a drawing '#' is full,
+ * 'o' 0.6 and '+' 0.35.
  */
 internal object SmallRenderer {
     const val SIZE = 13
+
+    /** The temperature and degree dot under the icon. */
+    private const val QUIET = 0.5f
+
+    private fun value(c: Char) = when (c) {
+        '#' -> 1f
+        'o' -> 0.6f
+        '+' -> 0.35f
+        else -> 0f
+    }
+
+    class Dot(val x: Int, val y: Int, val v: Float)
+
+    /** The lit dots of the icon, as drawn above the temperature. */
+    fun iconDots(c: Condition) = icon(c).flatMapIndexed { y, row ->
+        row.mapIndexedNotNull { x, ch -> value(ch).takeIf { it > 0 }?.let { Dot(x, y, it) } }
+    }
 
     /** Lit dots in each row. */
     private val W = intArrayOf(5, 9, 11, 11, 13, 13, 13, 13, 13, 11, 11, 9, 5)
@@ -105,26 +123,21 @@ internal object SmallRenderer {
     )
 
     /** 169 values in 0..1, row by row. [weather] is null while there is no reading yet. */
-    fun frame(weather: Weather?, picture: Boolean): FloatArray {
+    fun frame(weather: Weather?, show: Show): FloatArray {
         val b = FloatArray(SIZE * SIZE)
 
-        fun put(glyph: List<String>, x: Int, y: Int) {
-            glyph.forEachIndexed { j, row ->
-                row.forEachIndexed { i, c ->
-                    val value = when (c) {
-                        '#' -> 1f
-                        'o' -> 0.6f
-                        '+' -> 0.35f
-                        else -> return@forEachIndexed
-                    }
-                    if (inCircle(x + i, y + j)) b[(y + j) * SIZE + x + i] = value
-                }
-            }
+        fun set(x: Int, y: Int, v: Float) {
+            if (v > 0 && inCircle(x, y)) b[y * SIZE + x] = v
+        }
+
+        /** [level] scales the drawing's own brightness. */
+        fun put(glyph: List<String>, x: Int, y: Int, level: Float = 1f) {
+            glyph.forEachIndexed { j, row -> row.forEachIndexed { i, c -> set(x + i, y + j, value(c) * level) } }
         }
 
         if (weather == null) {
             // Quiet dashes where two digits would be, and with a picture the degree dot after them.
-            if (picture) {
+            if (show == Show.BOTH) {
                 put(listOf("ooo.ooo"), 3, 9)
                 put(listOf("o"), 11, 7)
             } else {
@@ -134,18 +147,27 @@ internal object SmallRenderer {
             return b
         }
 
+        if (show == Show.WEATHER) {
+            val dots = iconDots(weather.condition)
+            // The lit area in the middle, an odd dot left over going up and left.
+            val dx = SIZE / 2 - (dots.minOf { it.x } + dots.maxOf { it.x } + 1) / 2
+            val dy = SIZE / 2 - (dots.minOf { it.y } + dots.maxOf { it.y } + 1) / 2
+            for (dot in dots) set(dot.x + dx, dot.y + dy, dot.v)
+            return b
+        }
+
         val text = weather.temp.toString()
         when {
-            picture -> {
+            show == Show.BOTH -> {
                 put(icon(weather.condition), 0, 0)
                 val width = text.sumOf { SMALL.getValue(it)[0].length + 1 } - 1
                 // Three characters end in the same column as two wide ones.
                 var x = if (width <= 7) (SIZE - width) / 2 else 11 - width
                 for (c in text) {
-                    put(SMALL.getValue(c), x, 7)
+                    put(SMALL.getValue(c), x, 7, QUIET)
                     x += SMALL.getValue(c)[0].length + 1
                 }
-                put(listOf("o"), x, 7)
+                put(listOf("#"), x, 7, QUIET)
             }
             text.length == 1 -> put(LARGE.getValue(text[0]), 4, 2)
             text.length == 2 && text[0] == '-' -> {

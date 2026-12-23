@@ -45,7 +45,7 @@ class StateSheetTest {
         assertTrue(ImageIO.write(image, "png", out))
     }
 
-    /** Writes build/toy-temperature.png: "Weather picture: Off", as the Renderer draws it. */
+    /** Writes build/toy-temperature.png: "Show: Temp", as the Renderer draws it. */
     @Test
     fun drawsTheTemperatureAlone() {
         val states = listOf(4, 24, 38, -5, -12, 104).map { "$it°" to sampleWeather(Condition.RAIN, it, false) } +
@@ -57,7 +57,7 @@ class StateSheetTest {
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
         g.font = Font(Font.SANS_SERIF, Font.PLAIN, 15)
         states.forEachIndexed { n, (name, weather) ->
-            val frame = Renderer.frame(weather, picture = false)
+            val frame = Renderer.frame(weather, show = Show.TEMP)
             val left = n % columns * cell
             val top = n / columns * (cell + 30)
             g.color = Color.BLACK
@@ -81,10 +81,9 @@ class StateSheetTest {
     /** Writes build/toy-digits.png: every place the toy shows a number, from our own drawings. */
     @Test
     fun drawsTheDigits() {
-        fun now(temp: Int, picture: Boolean) =
-            Renderer.frame(sampleWeather(Condition.CLOUDY, temp, false), picture = picture)
-        val shown = listOf(24, 10, 36, 47, 89, 5, -6, -10, 104, 97).map { "$it°" to now(it, false) } +
-            listOf(24, 10, 36, 47, 89).map { "$it° with picture" to now(it, true) } +
+        fun now(temp: Int, show: Show) = Renderer.frame(sampleWeather(Condition.CLOUDY, temp, false), show = show)
+        val shown = listOf(24, 10, 36, 47, 89, 5, -6, -10, 104, 97).map { "$it°" to now(it, Show.TEMP) } +
+            listOf(24, 10, 36, 47, 89).map { "$it° with picture" to now(it, Show.BOTH) } +
             listOf(24, 9, 77).map { "high and low, $it°" to Renderer.frame(sampleWeather(Condition.RAIN, it, false), View.HILO) } +
             listOf(24, -12).map { "next 3 hours, $it°" to Renderer.frame(sampleWeather(Condition.RAIN, it, false), View.NEXT) }
         val cell = 260

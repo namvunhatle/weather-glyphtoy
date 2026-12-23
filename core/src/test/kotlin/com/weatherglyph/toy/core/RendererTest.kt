@@ -58,7 +58,11 @@ class RendererTest {
             }
             val expected = values.split(',').map(String::toFloat).toFloatArray()
             assertEquals(row.take(30), 625, expected.size)
-            assertArrayEquals(row.take(30), expected, Renderer.frame(data, view, t.toDouble()), 1e-5f)
+            // Under the picture the app's temperature is small and dim, on purpose unlike the design's: with a
+            // reading, the now view follows the design down to row 13 and ShowTest has the rows below.
+            val rows = if (v == "now") 14 * 25 else 625
+            val drawn = Renderer.frame(data, view, t.toDouble())
+            assertArrayEquals(row.take(30), expected.copyOf(rows), drawn.copyOf(rows), 1e-5f)
             covered += "$v $c"
         }
         // The design has no partly cloudy night; partlyCloudyNight() below covers it.
