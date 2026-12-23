@@ -46,6 +46,7 @@ class ToySession(
     private val watchData: (onChange: () -> Unit) -> (() -> Unit),
     private val log: (String) -> Unit,
     private val refresh: () -> Unit = {},
+    private val device: Device = Device.PHONE_3,
 ) {
     private var bindings = 0
     private var controller: ToyController? = null
@@ -115,7 +116,7 @@ class ToySession(
         callback = null
         unwatch?.invoke()
         unwatch = null
-        draw(IntArray(Renderer.SIZE * Renderer.SIZE))
+        draw(IntArray(device.pixels))
         connected = false
         link.close()
     }

@@ -12,6 +12,8 @@ import kotlin.math.sin
  * Port of frame() in design/weather-glyph-ui-v1.html. Keep the two in step. It differs on purpose in two
  * things: the digits and degree ring have the look of 0xProto ([D5], [BIG], [TALL], [DEGREE]), and the large
  * temperature alone ("Weather picture: Off") is not in the design. Partly cloudy night is only here too.
+ *
+ * This is the drawing for the Phone (3). [frame] also hands out [SmallRenderer]'s for [Device.PHONE_4A_PRO].
  */
 object Renderer {
     const val SIZE = 25
@@ -147,9 +149,10 @@ object Renderer {
     }
 
     /**
-     * 625 values in 0..1, row by row. [weather] is null while there is no reading yet. With [art], the now
-     * view shows its frame [artFrame] instead of our drawing at time [t]. Without [picture] it shows only the
-     * temperature, large.
+     * [Device.pixels] values in 0..1, row by row. [weather] is null while there is no reading yet. With [art],
+     * the now view shows its frame [artFrame] instead of our drawing at time [t]. Without [picture] it shows
+     * only the temperature, large. The Phone (4a) Pro has only the still now view: [view], [t] and [art] do
+     * not count there.
      */
     fun frame(
         weather: Weather?,
@@ -158,7 +161,9 @@ object Renderer {
         art: Art? = null,
         artFrame: Int = art?.frames?.lastIndex ?: 0,
         picture: Boolean = true,
+        device: Device = Device.PHONE_3,
     ): FloatArray {
+        if (device == Device.PHONE_4A_PRO) return dimmed(SmallRenderer.frame(weather, picture), weather)
         val c = Canvas()
         when {
             weather == null -> c.noReading(t)
@@ -171,11 +176,15 @@ object Renderer {
             weather.high == null || weather.low == null -> c.noReading(t)
             else -> c.highLow(weather.high, weather.low)
         }
-        if (weather?.old == true) for (i in c.b.indices) c.b[i] = (c.b[i] * 0.36).toFloat()
-        return c.b
+        return dimmed(c.b, weather)
     }
 
-    /** The frame as the SDK's setMatrixFrame(int[]) wants it: 625 brightness values in 0..[maxLed]. */
+    private fun dimmed(b: FloatArray, weather: Weather?): FloatArray {
+        if (weather?.old == true) for (i in b.indices) b[i] = (b[i] * 0.36).toFloat()
+        return b
+    }
+
+    /** The frame as the SDK's setMatrixFrame(int[]) wants it: brightness values in 0..[maxLed]. */
     fun ledFrame(
         weather: Weather?,
         view: View = View.NOW,
@@ -183,7 +192,8 @@ object Renderer {
         maxLed: Int = MAX_LED,
         art: Art? = null,
         picture: Boolean = true,
-    ): IntArray = toLed(frame(weather, view, t, art, picture = picture), maxLed)
+        device: Device = Device.PHONE_3,
+    ): IntArray = toLed(frame(weather, view, t, art, picture = picture, device = device), maxLed)
 
     fun toLed(frame: FloatArray, maxLed: Int = MAX_LED) =
         IntArray(frame.size) { floor(frame[it].coerceIn(0f, 1f) * maxLed + 0.5).toInt() }

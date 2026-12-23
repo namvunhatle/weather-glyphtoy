@@ -12,6 +12,8 @@ interface Scheduler {
  * scheduled after that. A condition with [art] plays it once at its own speed and holds its last frame.
  * Our own drawings animate for [ANIMATION_MS], crossfading into the still frame over the last [FADE_MS].
  * Without [picture] there is only the temperature, and nothing ever moves.
+ *
+ * On [Device.PHONE_4A_PRO] it is always the still now view: it has no Glyph Button and only always-on toys.
  */
 class ToyController(
     private val scheduler: Scheduler,
@@ -22,6 +24,7 @@ class ToyController(
     private val brightnessTest: () -> Boolean = { false },
     private val art: (Condition) -> Art? = { null },
     private val picture: () -> Boolean = { true },
+    private val device: Device = Device.PHONE_3,
 ) {
     var view = View.NOW
         private set
@@ -39,6 +42,7 @@ class ToyController(
 
     /** Long press. */
     fun nextView() {
+        if (device == Device.PHONE_4A_PRO) return
         if (brightnessTest()) {
             testPage = (testPage + 1) % BrightnessTest.PAGES
         } else {
@@ -73,7 +77,8 @@ class ToyController(
         scheduler.cancel()
         val data = weather()
         // Only the current reading and the "no reading" dashes move, and a one-frame picture does not.
-        val moves = picture() && (data == null || view == View.NOW && artFor(data)?.frames?.size != 1)
+        val moves = device == Device.PHONE_3 && picture() &&
+            (data == null || view == View.NOW && artFor(data)?.frames?.size != 1)
         if (brightnessTest() || !moves || !animationsEnabled()) return still()
         animating = true
         tick(scheduler.now())
@@ -101,17 +106,17 @@ class ToyController(
     }
 
     private fun artFor(data: Weather?) =
-        if (view == View.NOW && picture()) data?.let { art(it.condition) } else null
+        if (device == Device.PHONE_3 && view == View.NOW && picture()) data?.let { art(it.condition) } else null
 
     private fun still() {
         scheduler.cancel()
         animating = false
         draw(
             if (brightnessTest()) {
-                BrightnessTest.frame(testPage)
+                BrightnessTest.frame(testPage, device)
             } else {
                 val data = weather()
-                Renderer.ledFrame(data, view, Renderer.STILL_TIME, maxLed(), artFor(data), picture())
+                Renderer.ledFrame(data, view, Renderer.STILL_TIME, maxLed(), artFor(data), picture(), device)
             },
         )
     }
