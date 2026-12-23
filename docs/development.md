@@ -57,4 +57,4 @@ The SDK belongs to Nothing and is not part of this repository. Its [licence](htt
 
 ## Font
 
-The app bundles [Geist](https://github.com/vercel/geist-font) under the SIL Open Font License 1.1 (`app/src/main/assets/licenses/Geist-OFL.txt`).
+The app bundles [0xProto](https://github.com/0xType/0xProto) 2.502, Regular and Bold, unmodified from the official release, under the SIL Open Font License 1.1 (`app/src/main/assets/licenses/0xProto-OFL.txt`). The digits on the matrix are not a font: they are drawn in `Renderer.kt`.

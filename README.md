@@ -45,7 +45,7 @@ There is no account, advertising or tracking. The app sends the approximate loca
 
 - Weather data by [Open-Meteo.com](https://open-meteo.com/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
 - [Glyph Matrix SDK](https://github.com/Nothing-Developer-Programme/GlyphMatrix-Developer-Kit) by Nothing, under its own licence
-- [Geist](https://github.com/vercel/geist-font), SIL Open Font License 1.1
+- [0xProto](https://github.com/0xType/0xProto), SIL Open Font License 1.1
 
 ## Licence
 

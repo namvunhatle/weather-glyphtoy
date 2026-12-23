@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
@@ -21,7 +22,9 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -212,6 +215,39 @@ class HomeTest {
         assertEquals(0, opened)
         credit.performTouchInput { longClick() }
         assertEquals(1, opened)
+    }
+
+    private fun layout(text: String): TextLayoutResult {
+        val results = mutableListOf<TextLayoutResult>()
+        compose.onNodeWithText(text, useUnmergedTree = true)
+            .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(results) }
+        return results.single()
+    }
+
+    @Test
+    fun `at 360dp every row and the credit stay on one line`() {
+        show(state)
+        listOf(
+            "Location", "Current", "Weather picture", "On", "Off", "Temperature", "°C", "°F", "Glyph Matrix",
+            "Set up", "Weather data by Open-Meteo.com, CC BY 4.0",
+        ).forEach {
+            assertEquals(it, 1, layout(it).lineCount)
+        }
+    }
+
+    @Test
+    fun `switching a choice moves no text`() {
+        var picture by mutableStateOf(true)
+        var unit by mutableStateOf(TempUnit.CELSIUS)
+        compose.setContent { AppTheme { HomeScreen(state.copy(picture = picture, unit = unit), Actions()) } }
+        fun places() = listOf("Weather picture", "On", "Off", "Temperature", "°C", "°F").map {
+            compose.onNodeWithText(it, useUnmergedTree = true).getUnclippedBoundsInRoot()
+        }
+        val before = places()
+        picture = false
+        unit = TempUnit.FAHRENHEIT
+        compose.waitForIdle()
+        assertEquals(before, places())
     }
 
     private fun targets(fontScale: Float) {

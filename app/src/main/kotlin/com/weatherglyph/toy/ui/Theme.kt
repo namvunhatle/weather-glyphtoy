@@ -8,11 +8,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontSynthesis
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.weatherglyph.toy.R
 
@@ -28,28 +28,29 @@ internal object Palette {
     val red = Color(0xFFFF4A4A)
 }
 
-private val Geist = FontFamily(
-    Font(R.font.geist_regular, FontWeight.Normal),
-    Font(R.font.geist_medium, FontWeight.Medium),
-    Font(R.font.geist_semibold, FontWeight.SemiBold),
+/** 0xProto: monospaced, so the two weights take the same width and nothing shifts when a choice changes. */
+private val Mono = FontFamily(
+    Font(R.font.zero_x_proto_regular, FontWeight.Normal),
+    Font(R.font.zero_x_proto_bold, FontWeight.Bold),
 )
 
 private fun style(size: Int, line: Int) = TextStyle(
-    fontFamily = Geist,
+    fontFamily = Mono,
     fontSize = size.sp,
     lineHeight = line.sp,
     color = Palette.foreground,
+    fontSynthesis = FontSynthesis.None,
+    // No programming ligatures: "->" stays two characters.
+    fontFeatureSettings = "'liga' 0, 'calt' 0",
     // As CSS places a line: the text in the middle of its line height.
     lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None),
 )
 
 internal object Type {
-    val title = style(24, 32).copy(
-        fontWeight = FontWeight.SemiBold, letterSpacing = (-0.01).em, lineBreak = LineBreak.Heading,
-    )
-    val body = style(16, 24)
-    val medium = body.copy(fontWeight = FontWeight.Medium)
-    val small = style(14, 20).copy(color = Palette.muted)
+    val title = style(22, 32).copy(fontWeight = FontWeight.Bold, lineBreak = LineBreak.Heading)
+    val body = style(15, 24)
+    val medium = body.copy(fontWeight = FontWeight.Bold)
+    val small = style(12, 16).copy(color = Palette.muted)
 }
 
 /** The only steps used for padding and gaps. */
@@ -80,7 +81,7 @@ fun AppTheme(content: @Composable () -> Unit) = MaterialTheme(
         // No colour, so that Material buttons can set their own.
         bodyLarge = Type.body.copy(color = Color.Unspecified),
         bodyMedium = Type.small.copy(color = Color.Unspecified),
-        labelLarge = Type.small.copy(color = Color.Unspecified, fontWeight = FontWeight.Medium),
+        labelLarge = Type.small.copy(color = Color.Unspecified),
     ),
     content = content,
 )
