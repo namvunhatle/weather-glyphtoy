@@ -93,7 +93,9 @@ class ScreensTest(private val width: Int, private val fontScale: Float, private 
 
     private fun shot(name: String, tap: String?, content: @Composable () -> Unit) {
         TimeZone.setDefault(TimeZone.getTimeZone("UTC"))
-        RuntimeEnvironment.setQualifiers("w${width}dp-h${if (fontScale > 1) 1500 else 800}dp-xhdpi")
+        // Both phones have a 20:9 screen; large text gets extra height so the whole page is in the picture.
+        val height = if (fontScale > 1) 1500 else (width * 20 + 8) / 9
+        RuntimeEnvironment.setQualifiers("w${width}dp-h${height}dp-xhdpi")
         val art = ArtStore(RuntimeEnvironment.getApplication().assets)
         compose.setContent {
             val density = LocalDensity.current
