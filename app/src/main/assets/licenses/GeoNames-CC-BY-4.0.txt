@@ -1,0 +1,7 @@
+The city list (assets/cities.tsv) is made from the cities15000 data of GeoNames,
+https://www.geonames.org/, used under the Creative Commons Attribution 4.0
+International licence: https://creativecommons.org/licenses/by/4.0/
+
+Changes: only the name, the rounded latitude and longitude and the population of
+each place are kept; abandoned, historical and destroyed places are left out.
+The data comes without any warranty.
