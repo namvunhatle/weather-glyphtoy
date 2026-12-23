@@ -56,6 +56,8 @@ class MainActivity : ComponentActivity() {
     private val art by lazy { ArtStore(assets) }
     private val device by lazy { thisDevice() }
     private val names by lazy { CityNames { assets.open("cities.tsv") } }
+    // Looked up in another package's resources, so not on every read. A new language makes a new activity.
+    private val alwaysLabel by lazy { packageManager.backgroundPermissionOptionLabel.toString() }
     private var state by mutableStateOf(AppState(now = 0))
     private var stack by mutableStateOf(listOf(Screen.WELCOME))
 
@@ -367,7 +369,7 @@ class MainActivity : ComponentActivity() {
             askedAlways = live.store.askedAlways,
             rationale = rationale(),
             deniedForGood = live.store.deniedForGood,
-            alwaysLabel = packageManager.backgroundPermissionOptionLabel.toString(),
+            alwaysLabel = alwaysLabel,
             connected = live.connected,
             batteryUnrestricted = getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(packageName),
             restricted = getSystemService(ActivityManager::class.java).isBackgroundRestricted,
