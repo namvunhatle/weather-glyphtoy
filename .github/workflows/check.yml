@@ -30,4 +30,4 @@ jobs:
       - name: Get the Glyph Matrix SDK
         run: ./scripts/fetch-glyph-sdk.sh
       - name: Test, lint and build
-        run: ./gradlew test lint assembleDebug
+        run: ./gradlew test lint assembleDebug assembleRelease

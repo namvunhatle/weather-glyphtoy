@@ -14,7 +14,7 @@ Example: `fix(weather): keep the last reading when the phone is offline`
 
 - Bugs, features and planned work each get an issue. Milestones group them by goal.
 - One branch per change. Pull requests are squash-merged, so the title becomes the commit on `main`.
-- Run `./gradlew test lint assembleDebug` first. The `check` workflow runs the same.
+- Run `./gradlew test lint assembleDebug assembleRelease` first. The `check` workflow runs the same.
 
 ## Never commit
 

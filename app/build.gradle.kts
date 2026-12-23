@@ -20,6 +20,26 @@ android {
         versionCode = 14
         versionName = "0.6.0-beta"
     }
+    buildTypes {
+        release {
+            // R8 in full mode with optimized resource shrinking, both on by default in this Android plugin.
+            // No keep rules of our own: the manifest's classes are kept by the rules the plugin makes, the
+            // libraries bring theirs, and the Glyph SDK uses no reflection (it talks to Nothing's service by
+            // fixed strings and transaction numbers, which R8 does not change).
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            // Both supported phones are 64-bit ARM.
+            ndk { abiFilters += "arm64-v8a" }
+        }
+    }
+    // The app is in English only; the libraries would add their few words in dozens of other languages.
+    androidResources { localeFilters += "en" }
+    // An encrypted list of the dependencies for Google Play, where this app is not.
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
+    }
     testOptions {
         unitTests {
             // Robolectric draws the screens with the app's own strings and fonts.
@@ -34,6 +54,12 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+}
+
+// Files that only development tools read: the coroutine debugger, the layout inspector and Kotlin reflection,
+// which the app does not include.
+androidComponents.onVariants(androidComponents.selector().withBuildType("release")) {
+    it.packaging.resources.excludes.addAll("DebugProbesKt.bin", "kotlin/**", "META-INF/*.version")
 }
 
 // Screenshots go to build/screens at the root of the project.
