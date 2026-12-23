@@ -23,6 +23,6 @@ body:
     id: device
     attributes:
       label: Phone, Nothing OS version and app version
-      placeholder: "Nothing Phone (3), Nothing OS 4.0, app 0.3.0-beta"
+      placeholder: "Nothing Phone (3), Nothing OS 4.0, app 0.4.0-beta"
     validations:
       required: true
