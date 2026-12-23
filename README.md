@@ -22,7 +22,12 @@ These pictures are of the Phone (3), drawn by the app's tests, not photos.
 2. Open Weather Glyph and choose the current location or search for a city.
 3. Choose the toy:
    - **Phone (3):** under Glyph Toys, add **Weather**, and set it as always-on if you like.
-   - **Phone (4a) Pro** (from version 0.5.0): in Settings, open **Glyph Interface** > **Flip to Glyph** > **Always-on Glyph Toy** > **Weather**.
+   - **Phone (4a) Pro** (from version 0.5.0), in Settings:
+     1. Open **Glyph Interface**
+     2. Open **Flip to Glyph**
+     3. Open **Always-on Glyph Toy**
+     4. Turn it on
+     5. Choose **Weather**
 4. Allow background updates, so the weather stays current. "Toy setup" in the app has buttons for this step and the one before.
 
 ## Status

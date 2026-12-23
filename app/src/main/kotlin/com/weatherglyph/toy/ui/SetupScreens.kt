@@ -297,12 +297,15 @@ private fun AlwaysOn(actions: Actions) {
     Gap(Space.xs)
     Text(stringResource(R.string.in_settings), style = Type.body.copy(color = Palette.muted))
     Gap(Space.m)
-    val path = listOf(R.string.glyph_interface, R.string.flip_to_glyph, R.string.always_on_toy, R.string.toy_name)
-    path.forEachIndexed { i, name ->
+    val steps = listOf(
+        R.string.open_glyph_interface, R.string.open_flip_to_glyph, R.string.open_always_on_toy,
+        R.string.turn_it_on, R.string.choose_weather,
+    )
+    steps.forEachIndexed { i, step ->
         // TalkBack reads a number with its step.
         Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}.padding(vertical = Space.xs)) {
             Text("${i + 1}", Modifier.widthIn(min = 28.dp), style = Type.body.copy(color = Palette.muted))
-            Text(stringResource(name), Modifier.weight(1f), style = Type.body)
+            Text(stringResource(step), Modifier.weight(1f), style = Type.body)
         }
     }
     Gap(Space.m)

@@ -27,7 +27,15 @@ LIVE_API=1 ./gradlew :app:testDebugUnitTest --rerun
 
 Supported, but **not tested on a real phone**. It is built from Nothing's Glyph Matrix kit: the phone is the model `Common.is25111p()` recognises, the app registers as `Glyph.DEVICE_25111p`, and a frame is 13×13 (169 values). Every other phone is treated as a Phone (3).
 
-It has no Glyph Button, so it only has always-on toys, which get an `aod` event every minute. The toy shows the still current weather: no animation, no other views, button events ignored. The brightness test only has its first page. To turn the toy on: Settings > Glyph Interface > Flip to Glyph > Always-on Glyph Toy > Weather.
+It has no Glyph Button, so it only has always-on toys, which get an `aod` event every minute. The toy shows the still current weather: no animation, no other views, button events ignored. The brightness test only has its first page.
+
+To turn the toy on, in Settings:
+
+1. Open Glyph Interface
+2. Open Flip to Glyph
+3. Open Always-on Glyph Toy
+4. Turn it on
+5. Choose Weather
 
 The drawing is `core/…/SmallRenderer.kt`; `core/src/test/resources/frames13.txt` holds the approved frames it is checked against. The weather pictures in `local-art/` are not used on this matrix. `./gradlew test` draws every 13×13 frame to `build/toy-4a-pro.png`.
 

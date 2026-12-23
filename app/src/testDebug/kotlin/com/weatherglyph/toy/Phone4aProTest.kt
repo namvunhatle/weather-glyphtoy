@@ -7,9 +7,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
-import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasNoClickAction
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -87,10 +85,12 @@ class Phone4aProTest {
             // The sample on Welcome is the weather to TalkBack, not a button.
             compose.onNodeWithContentDescription("Partly cloudy, 27 degrees").assert(image).assertHasNoClickAction()
             click("Use current location")
-            // The title of the step, and the third thing to open.
-            compose.onAllNodes(hasText("Always-on Glyph Toy")).assertCountEquals(2)
-            shows("In Settings, open:")
-            for (step in listOf("Glyph Interface", "Flip to Glyph", "Weather")) shows(step)
+            shows("Always-on Glyph Toy")
+            shows("In Settings:")
+            listOf(
+                "Open Glyph Interface", "Open Flip to Glyph", "Open Always-on Glyph Toy", "Turn it on",
+                "Choose Weather",
+            ).forEach { shows(it) }
             silent("Open Glyph Toys")
             click("Open Settings")
             scenario.onActivity {
