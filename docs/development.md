@@ -17,6 +17,8 @@ The APK is written to `app/build/outputs/apk/debug/app-debug.apk`.
 
 `core/` holds the renderer, toy timing, forecast ageing and update rules in plain Kotlin. After a design change, run `node scripts/generate-fixtures.mjs` and port the difference to `Renderer.kt`. Partly cloudy at night is not in the design and only exists in `Renderer.kt`.
 
+The README's `design/toy-preview.svg` and the toy's picture in the Glyph settings (`res/drawable/toy_preview.xml`) are made from the renderer, with our own drawings. When the drawing changes, `./gradlew test` fails until the new files are copied over from `build/preview/`.
+
 The tests do not use the internet. To also make one real request, for the centre of Tokyo:
 
 ```sh
