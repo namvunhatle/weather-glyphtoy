@@ -23,6 +23,19 @@ The tests do not use the internet. To also make one real request, for the centre
 LIVE_API=1 ./gradlew :app:testDebugUnitTest --rerun
 ```
 
+## City list
+
+The app names the current location from `app/src/main/assets/cities.tsv`, so that nothing is sent for it: the most populous city within 15 km of the saved rounded place, else the nearest within 100 km, else it says "Current". The list is made from [GeoNames](https://www.geonames.org/) `cities15000` ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)) and keeps only name, latitude, longitude and population. To renew it:
+
+```sh
+dir=$(mktemp -d)
+curl -fL -o "$dir/cities15000.zip" https://download.geonames.org/export/dump/cities15000.zip
+unzip "$dir/cities15000.zip" cities15000.txt -d "$dir"
+node scripts/build-city-list.mjs "$dir/cities15000.txt"
+```
+
+The licences of the list, the icons (Lucide, `res/drawable/ic_*.xml`) and the font are in `app/src/main/assets/licenses/`.
+
 ## Weather pictures (`local-art/`)
 
 The toy can show Nothing Weather's own dot pictures. They are Nothing's copyright, so they are not in this repository: put them in `local-art/` (gitignored) and they are bundled into the APK. Without the folder, or for a file that is missing or damaged, the toy draws its own animation. An APK built with them is for personal use only; do not share it.
@@ -42,7 +55,7 @@ A picture plays once when the toy is selected and then holds its last frame, whi
 - **When it updates:** about every 30 minutes in the background, and when the toy is selected or gets an always-on tick with a reading older than 30 minutes. After a failure the toy and the background job wait 2, 4, 8, 16 and then 30 minutes.
 - **What the toy shows:** the last reading, dimmed after 2 hours without an update. The next 3 hours and today's high and low move on with the clock, and turn into dashes when the saved forecast has run out.
 - **City:** instead of following the phone, you can pick a city. This needs no location permission.
-- **Location:** approximate only, from Android itself, without Google Play services. A position of up to 2 hours ago counts as current. If Android gives none, the last known place is used. Without "Allow all the time", Android shares the location only while the app is open; the main screen says so when the weather is for an older place.
+- **Location:** approximate only, from Android itself, without Google Play services. A position of up to 2 hours ago counts as current. If Android gives none, the last known place is used. Without "Allow all the time", Android shares the location only while the app is open; the main screen says so when the weather is for an older place. The name on the main screen belongs to the place of the reading shown.
 - **What leaves the phone:** a request to Open-Meteo with the coordinates rounded to 0.1 degree (about 11 km). Like any website, Open-Meteo also sees the internet address of the phone. There is no key, account or device name in it, and coordinates are never logged. Searching for a city sends the typed name to Open-Meteo's geocoding service.
 
 Weather data by [Open-Meteo.com](https://open-meteo.com/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).

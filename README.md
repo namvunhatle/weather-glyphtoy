@@ -8,18 +8,18 @@ Long press the Glyph Button to go from now to the next 3 hours, then to high and
 
 In the app, turn "Weather picture" off to show only the temperature, large and centred.
 
-| First open | Setup | The app |
+| First open | Toy setup | The app |
 |:-:|:-:|:-:|
-| <img src="docs/images/1-welcome.png" width="240" alt="First open: a sample of the toy, with Use current location and Choose a city"> | <img src="docs/images/2-turn-on.png" width="240" alt="Setup: add the toy and allow background updates"> | <img src="docs/images/3-home.png" width="240" alt="The app: what the toy shows, the last update, location, weather picture, temperature unit and setup"> |
+| <img src="docs/images/1-welcome.png" width="240" alt="First open: a sample of the toy, with Use current location and Choose a city"> | <img src="docs/images/2-turn-on.png" width="240" alt="Toy setup: buttons for Glyph Toys and the battery settings"> | <img src="docs/images/3-home.png" width="240" alt="The app: what the toy shows on the back of the phone, the last update, location, weather picture, temperature unit and toy setup"> |
 
 These pictures are drawn by the app's tests, not photos.
 
 ## Install
 
 1. Download the APK from [Releases](https://github.com/namvunhatle/weather-glyphtoy/releases) and open it on the phone. Allow installing from that app if Android asks.
-2. Open Weather Glyph and choose the current location or a city.
+2. Open Weather Glyph and choose the current location or search for a city.
 3. Under Glyph Toys, add **Weather**, and set it as always-on if you like.
-4. Allow background updates, so the weather stays current.
+4. Allow background updates, so the weather stays current. "Toy setup" in the app has buttons for this step and the one before.
 
 ## Status
 
@@ -39,16 +39,18 @@ These pictures are drawn by the app's tests, not photos.
 
 ## Privacy
 
-There is no account, advertising or tracking. The app sends the approximate location (rounded to about 11 km) or the chosen city to [Open-Meteo](https://open-meteo.com/) to get the forecast. City searches go there too.
+There is no account, advertising or tracking. The app sends the approximate location (rounded to about 11 km) or the chosen city to [Open-Meteo](https://open-meteo.com/) to get the forecast. City searches go there too. The place name shown for the current location is looked up in a city list inside the app, so nothing is sent for it.
 
 ## Credits
 
 - Weather data by [Open-Meteo.com](https://open-meteo.com/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
 - [Glyph Matrix SDK](https://github.com/Nothing-Developer-Programme/GlyphMatrix-Developer-Kit) by Nothing, under its own licence
 - [0xProto](https://github.com/0xType/0xProto), SIL Open Font License 1.1
+- City names from [GeoNames](https://www.geonames.org/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+- Icons by [Lucide](https://lucide.dev/), ISC licence
 
 ## Licence
 
-Our code is under the [MIT licence](LICENSE). It does not cover the SDK or the font. This project is not made or endorsed by Nothing.
+Our code is under the [MIT licence](LICENSE). It does not cover the SDK, the font, the city list or the icons. This project is not made or endorsed by Nothing.
 
 To build it yourself, see [docs/development.md](docs/development.md) and [CONTRIBUTING.md](CONTRIBUTING.md).
