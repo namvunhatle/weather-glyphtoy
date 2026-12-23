@@ -17,8 +17,8 @@ android {
         applicationId = "com.weatherglyph.toy"
         minSdk = 33 // the Glyph Matrix SDK requires 33
         targetSdk = 36
-        versionCode = 14
-        versionName = "0.6.0-beta"
+        versionCode = 15
+        versionName = "0.7.0-beta"
     }
     buildTypes {
         release {
