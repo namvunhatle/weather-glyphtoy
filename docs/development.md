@@ -23,6 +23,14 @@ The tests do not use the internet. To also make one real request, for the centre
 LIVE_API=1 ./gradlew :app:testDebugUnitTest --rerun
 ```
 
+## Phone (4a) Pro
+
+Supported, but **not tested on a real phone**. It is built from Nothing's Glyph Matrix kit: the phone is the model `Common.is25111p()` recognises, the app registers as `Glyph.DEVICE_25111p`, and a frame is 13×13 (169 values). Every other phone is treated as a Phone (3).
+
+It has no Glyph Button, so it only has always-on toys, which get an `aod` event every minute. The toy shows the still current weather: no animation, no other views, button events ignored. The brightness test only has its first page. To turn the toy on: Settings > Glyph Interface > Flip to Glyph > Always-on Glyph Toy > Weather.
+
+The drawing is `core/…/SmallRenderer.kt`; `core/src/test/resources/frames13.txt` holds the approved frames it is checked against. The weather pictures in `local-art/` are not used on this matrix. `./gradlew test` draws every 13×13 frame to `build/toy-4a-pro.png`.
+
 ## City list
 
 The app names the current location from `app/src/main/assets/cities.tsv`, so that nothing is sent for it: the most populous city within 20 km of the saved rounded place, else the nearest within 100 km, else it says "Current". The list is made from [GeoNames](https://www.geonames.org/) `cities15000` ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)) without sections of cities, and keeps only name, latitude, longitude and population. To renew it:
@@ -38,7 +46,7 @@ The licences of the list, the icons (Lucide, `res/drawable/ic_*.xml`) and the fo
 
 ## Weather pictures (`local-art/`)
 
-The toy can show Nothing Weather's own dot pictures. They are Nothing's copyright, so they are not in this repository: put them in `local-art/` (gitignored) and they are bundled into the APK. Without the folder, or for a file that is missing or damaged, the toy draws its own animation. An APK built with them is for personal use only; do not share it.
+On the Phone (3) the toy can show Nothing Weather's own dot pictures. They are Nothing's copyright, so they are not in this repository: put them in `local-art/` (gitignored) and they are bundled into the APK. Without the folder, or for a file that is missing or damaged, the toy draws its own animation. An APK built with them is for personal use only; do not share it.
 
 Files: `clearday`, `clearnight`, `partlycloudy`, `cloudynight`, `cloudy`, `overcast`, `fog`, `rainy`, `thunderstorm`, `sleet`, `snow`, `windy`, `extremeheat`, `extremecold`, each `<name>.gwf`: `GWF2`, width and height (1 byte each), frame count and milliseconds per frame (2 bytes each, big-endian), then one brightness byte per pixel per frame.
 

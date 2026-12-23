@@ -1,10 +1,12 @@
 # Weather Glyph
 
-The weather and the temperature on the back of the Nothing Phone (3). A Glyph Toy with one small app screen.
+The weather and the temperature on the back of the Nothing Phone (3) and Phone (4a) Pro. A Glyph Toy with one small app screen. The (4a) Pro is supported but not tested on a real phone yet.
 
 ![The toy on the round Glyph Matrix: clear, rain, snow, the next 3 hours, and high and low](design/toy-preview.svg)
 
-Long press the Glyph Button to go from now to the next 3 hours, then to high and low.
+On the Phone (3), long press the Glyph Button to go from now to the next 3 hours, then to high and low.
+
+The Phone (4a) Pro has no Glyph Button: there the toy is always-on only and shows the current weather, still, on its 13×13 matrix.
 
 In the app, turn "Weather picture" off to show only the temperature, large and centred.
 
@@ -12,23 +14,26 @@ In the app, turn "Weather picture" off to show only the temperature, large and c
 |:-:|:-:|:-:|
 | <img src="docs/images/1-welcome.png" width="240" alt="First open: a sample of the toy, with Use current location and Choose a city"> | <img src="docs/images/2-turn-on.png" width="240" alt="Toy setup: buttons for Glyph Toys and the battery settings"> | <img src="docs/images/3-home.png" width="240" alt="The app: what the toy shows on the back of the phone, the last update, location, weather picture, temperature unit and toy setup"> |
 
-These pictures are drawn by the app's tests, not photos.
+These pictures are of the Phone (3), drawn by the app's tests, not photos.
 
 ## Install
 
 1. Download the APK from [Releases](https://github.com/namvunhatle/weather-glyphtoy/releases) and open it on the phone. Allow installing from that app if Android asks.
 2. Open Weather Glyph and choose the current location or search for a city.
-3. Under Glyph Toys, add **Weather**, and set it as always-on if you like.
+3. Choose the toy:
+   - **Phone (3):** under Glyph Toys, add **Weather**, and set it as always-on if you like.
+   - **Phone (4a) Pro** (from version 0.5.0): in Settings, open **Glyph Interface** > **Flip to Glyph** > **Always-on Glyph Toy** > **Weather**.
 4. Allow background updates, so the weather stays current. "Toy setup" in the app has buttons for this step and the one before.
 
 ## Status
 
 | Part | State |
 |:--|:--|
-| Now, next 3 hours, high and low | Works |
+| Now, next 3 hours, high and low | Works on the Phone (3) |
 | Always-on | Built, still being tested over longer times |
 | Weather for the current location or one city | Works |
 | Nothing Phone (3) | Supported |
+| Nothing Phone (4a) Pro | Supported, not tested on a real phone; always-on only |
 | Other Nothing phones | Not supported |
 
 ## Limits
