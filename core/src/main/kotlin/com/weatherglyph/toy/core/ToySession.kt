@@ -59,6 +59,10 @@ class ToySession(
     // The last frame that reached the matrix, or null when the last attempt failed.
     private var sent: IntArray? = null
 
+    // Frames left out since then. Nothing tells the toy when something else drew on the matrix, so after
+    // [MAX_SKIPPED] the same frame goes out once more and repairs it.
+    private var skipped = 0
+
     // Set while the saved data is being redrawn. Only then is a frame like the last one left out: on a start,
     // an always-on tick, a button event and release the system may have cleared the matrix in between.
     private var skipSame = false
@@ -66,7 +70,14 @@ class ToySession(
     /** A new binding: Android reports each distinct Intent once. */
     fun bind() {
         bindings++
-        if (controller == null) setUp()
+        val toy = controller
+        if (toy == null) {
+            setUp()
+        } else {
+            // Selected again while always-on still holds the toy: another toy may have drawn in between.
+            sent = null
+            redraw(toy)
+        }
         refresh()
     }
 
@@ -124,7 +135,12 @@ class ToySession(
     }
 
     private fun draw(frame: IntArray) {
-        if (!connected || skipSame && frame.contentEquals(sent)) return
+        if (!connected) return
+        if (skipSame && skipped < MAX_SKIPPED && frame.contentEquals(sent)) {
+            skipped++
+            return
+        }
+        skipped = 0
         sent = if (link.draw(frame)) frame.copyOf() else null
     }
 
@@ -142,6 +158,9 @@ class ToySession(
     }
 
     companion object {
+        /** With one tick a minute, a held frame is sent about every five minutes. */
+        const val MAX_SKIPPED = 4
+
         // Same as GlyphToy.EVENT_CHANGE and EVENT_AOD in the SDK; an app test checks that.
         const val EVENT_CHANGE = "change"
         const val EVENT_AOD = "aod"

@@ -13,7 +13,7 @@ Needs JDK 17 and an Android SDK with platform 37.1 (`local.properties` or `ANDRO
 
 The APK is written to `app/build/outputs/apk/debug/app-debug.apk`.
 
-`./gradlew assembleRelease` builds the unsigned release APK, shrunk by R8. The app has no keep rules of its own, as nothing of it is looked up by name beyond what the manifest lists. Code that adds reflection needs one in `app/build.gradle.kts`, and a try on a phone: the tests run the code before it is shrunk. To read a stack trace from a release build, run it through R8's `retrace` with `app/build/outputs/mapping/release/mapping.txt` from the same build.
+`./gradlew assembleRelease` builds the unsigned release APK, shrunk by R8. The app has no keep rules of its own, as nothing of it is looked up by name beyond what the manifest lists. Code that adds reflection needs one in `app/build.gradle.kts`, and a try on a phone: the tests run the code before it is shrunk. To read a stack trace from a release build, run it through R8's `retrace` with `app/build/outputs/mapping/release/mapping.txt` from the same build; for a published version, build its tag again.
 
 `./gradlew test` also draws every screen to PNG in `build/screens`.
 
@@ -77,7 +77,7 @@ With "Show: Weather" the picture is drawn at double size. It gets one place for 
 ## Live weather
 
 - **When it updates:** about every 30 minutes in the background, and when the toy is selected or gets an always-on tick with a reading older than 30 minutes. After a failure the toy and the background job wait 2, 4, 8, 16 and then 30 minutes.
-- **What the toy sends:** after a minute tick or a change to the saved data, only a frame that differs from the last one that reached the matrix. On selection, reconnection, an always-on tick, a button event and release it always sends, as the system may have cleared the matrix.
+- **What the toy sends:** after a minute tick or a change to the saved data, only a frame that differs from the last one that reached the matrix, and the same one again every fifth time, in case something else drew there. On selection, reconnection, an always-on tick, a button event and release it always sends, as the system may have cleared the matrix.
 - **What the toy shows:** the last reading, dimmed after 2 hours without an update. The next 3 hours and today's high and low move on with the clock, and turn into dashes when the saved forecast has run out.
 - **City:** instead of following the phone, you can pick a city. This needs no location permission.
 - **Location:** approximate only, from Android itself, without Google Play services. A position of up to 2 hours ago counts as current. If Android gives none, the last known place is used. Without "Allow all the time", Android shares the location only while the app is open; the main screen says so when the weather is for an older place. The name on the main screen belongs to the place of the reading shown.

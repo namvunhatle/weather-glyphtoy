@@ -31,13 +31,14 @@ class ToySessionTest {
     private val scheduler = ToyControllerTest.FakeScheduler()
     private var data: Weather? = sampleWeather(Condition.RAIN, 24, false)
     private var animations = true
+    private var maxLed = Renderer.MAX_LED
     private val log = mutableListOf<String>()
     private var watchers = 0
     private var refreshes = 0
     private var change: () -> Unit = {}
     private val session = ToySession(
         link = link,
-        newController = { draw -> ToyController(scheduler, { data }, { animations }, draw) },
+        newController = { draw -> ToyController(scheduler, { data }, { animations }, draw, { maxLed }) },
         watchData = { onChange ->
             watchers++
             change = onChange
@@ -282,14 +283,37 @@ class ToySessionTest {
 
     @Test
     fun releaseBlanksTheMatrixEvenWhenItAlreadyShouldBeBlank() {
+        maxLed = 0
         connectStill()
+        assertArrayEquals(blank, link.drawn.single())
+        change()
+        assertEquals(1, link.drawn.size)
         session.unbind()
-        session.bind()
-        link.fails = true
-        link.connect()
-        link.fails = false
-        session.unbind()
+        assertEquals(2, link.drawn.size)
         assertArrayEquals(blank, link.drawn.last())
+    }
+
+    @Test
+    fun aSecondBindingSendsTheFrameAgain() {
+        connectStill()
+        session.bind()
+        assertEquals(2, link.drawn.size)
+        assertArrayEquals(link.drawn[0], link.drawn[1])
+        change()
+        assertEquals(2, link.drawn.size)
+    }
+
+    @Test
+    fun aHeldFrameIsSentAgainEveryFifthTick() {
+        connectStill()
+        repeat(4) { change() }
+        assertEquals(1, link.drawn.size)
+        change()
+        assertEquals(2, link.drawn.size)
+        assertArrayEquals(link.drawn[0], link.drawn[1])
+        repeat(4) { change() }
+        assertEquals(2, link.drawn.size)
+        change()
         assertEquals(3, link.drawn.size)
     }
 }
