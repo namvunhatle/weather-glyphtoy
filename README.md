@@ -8,11 +8,15 @@ On the Phone (3), long press the Glyph Button to go from now to the next 3 hours
 
 The Phone (4a) Pro has no Glyph Button: there the toy is always-on only and shows the current weather, still, on its 13×13 matrix.
 
-In the app, turn "Weather picture" off to show only the temperature, large and centred.
+In the app, "Show" picks what the current weather looks like:
+
+- **Both:** the weather picture, with the temperature small and dim under it.
+- **Weather:** the picture alone, on the Phone (3) at double size.
+- **Temp:** the temperature alone, large and centred.
 
 | First open | Toy setup | The app |
 |:-:|:-:|:-:|
-| <img src="docs/images/1-welcome.png" width="240" alt="First open: a sample of the toy, with Use current location and Choose a city"> | <img src="docs/images/2-turn-on.png" width="240" alt="Toy setup: buttons for Glyph Toys and the battery settings"> | <img src="docs/images/3-home.png" width="240" alt="The app: what the toy shows on the back of the phone, the last update, location, weather picture, temperature unit and toy setup"> |
+| <img src="docs/images/1-welcome.png" width="240" alt="First open: a sample of the toy, with Use current location and Choose a city"> | <img src="docs/images/2-turn-on.png" width="240" alt="Toy setup: buttons for Glyph Toys and the battery settings"> | <img src="docs/images/3-home.png" width="240" alt="The app: what the toy shows on the back of the phone, the last update, location, what to show, temperature unit and toy setup"> |
 
 These pictures are of the Phone (3), drawn by the app's tests, not photos.
 

@@ -1,6 +1,6 @@
 # Development
 
-The first design is `design/weather-glyph-ui-v1.html`. The toy still follows it, except that its digits have the look of 0xProto and it can show the temperature alone, large ("Weather picture: Off"): both differ from the design on purpose. The app has since been cut down to one screen.
+The first design is `design/weather-glyph-ui-v1.html`. The toy still follows it, except that its digits have the look of 0xProto and the now view follows the "Show" setting: in "Both" the temperature is small and dim under the picture, and "Weather" and "Temp" show one of the two alone, large. All of this differs from the design on purpose. The app has since been cut down to one screen.
 
 ## Build
 
@@ -61,6 +61,8 @@ On the Phone (3) the toy can show Nothing Weather's own dot pictures. They are N
 Files: `clearday`, `clearnight`, `partlycloudy`, `cloudynight`, `cloudy`, `overcast`, `fog`, `rainy`, `thunderstorm`, `sleet`, `snow`, `windy`, `extremeheat`, `extremecold`, each `<name>.gwf`: `GWF2`, width and height (1 byte each), frame count and milliseconds per frame (2 bytes each, big-endian), then one brightness byte per pixel per frame.
 
 A picture plays once when the toy is selected and then holds its last frame, which is also what always-on shows. The matrix in the app shows the same pictures.
+
+With "Show: Weather" the picture is drawn at double size. It gets one place for all its frames: the last frame loses no dot to the round edge, and the other frames as few as possible. `./gradlew test` lists those in `build/weather-lost-dots.txt` and draws "Both" and "Weather" for every condition to `build/toy-show.png`. Without a picture, "Weather" shows the Phone (4a) Pro's icon at double size, still.
 
 ## Weather states
 
