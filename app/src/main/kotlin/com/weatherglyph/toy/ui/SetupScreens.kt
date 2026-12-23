@@ -258,7 +258,8 @@ fun TurnOnScreen(state: AppState, setup: Boolean, actions: Actions) = Page(top =
     Step(
         stringResource(R.string.background_updates),
         stringResource(if (on) R.string.on else R.string.off),
-        stringResource(R.string.background_sub),
+        // Nothing is left to do once it is on.
+        if (on) null else stringResource(R.string.background_sub),
     ) {
         if (!on) Out(stringResource(R.string.open_battery_settings), actions.openBatterySettings)
     }
@@ -267,7 +268,7 @@ fun TurnOnScreen(state: AppState, setup: Boolean, actions: Actions) = Page(top =
 
 /** One thing to set up: its name and state, what to do there, and the way there. */
 @Composable
-private fun Step(title: String, state: String?, text: String, button: @Composable () -> Unit) {
+private fun Step(title: String, state: String?, text: String?, button: @Composable () -> Unit) {
     Row(
         Modifier.fillMaxWidth().semantics(mergeDescendants = true) {},
         horizontalArrangement = Arrangement.spacedBy(Space.m),
@@ -275,8 +276,10 @@ private fun Step(title: String, state: String?, text: String, button: @Composabl
         Text(title, Modifier.weight(1f), style = Type.body)
         if (state != null) Text(state, style = Type.body.copy(color = Palette.muted))
     }
-    Gap(Space.xs)
-    Text(text, style = Type.small)
-    Gap(Space.m)
+    if (text != null) {
+        Gap(Space.xs)
+        Text(text, style = Type.small)
+        Gap(Space.m)
+    }
     button()
 }
