@@ -48,6 +48,7 @@ class AppFlowTest {
     fun tearDown() = setInstance(null)
 
     private fun click(text: String) = compose.onNodeWithText(text).performScrollTo().performClick()
+    private fun back() = compose.onNodeWithContentDescription("Back").performScrollTo().performClick()
     private fun shows(text: String) = compose.onNodeWithText(text).assertExists()
     private fun ActivityScenario<MainActivity>.back() {
         onActivity { it.onBackPressedDispatcher.onBackPressed() }
@@ -64,27 +65,25 @@ class AppFlowTest {
             it.back()
             click("Use current location")
             click("Done")
-            shows("Temperature")
+            shows("Temperature unit")
         }
         ActivityScenario.launch(MainActivity::class.java).use {
             click("Location")
-            click("City")
-            shows("Search")
-            it.back()
-            click("Location")
-            // Left without saving, so the choice starts afresh.
-            compose.onNodeWithText("Search").assertDoesNotExist()
-            it.back()
-            click("Glyph Matrix")
+            shows("Search for a city")
+            back()
+            shows("Temperature unit")
+            click("Toy setup")
             shows("Glyph Toys")
-            click("Done")
+            // Only the first run ends with "Done".
+            compose.onNodeWithText("Done").assertDoesNotExist()
+            back()
             compose.onNodeWithContentDescription("Fahrenheit").performScrollTo().performClick()
             compose.onNodeWithContentDescription("Fahrenheit").assertIsSelected()
             compose.onNodeWithText("Weather data by Open-Meteo.com, CC BY 4.0")
                 .performScrollTo().performSemanticsAction(SemanticsActions.OnLongClick)
             shows("Test tools")
             it.back()
-            shows("Temperature")
+            shows("Temperature unit")
         }
     }
 
@@ -95,6 +94,18 @@ class AppFlowTest {
             compose.onNode(hasSetTextAction()).assertExists()
             it.back()
             shows("Weather for the Glyph Matrix")
+        }
+    }
+
+    @Test
+    fun `the first run has no way back from the setup, but has from Location`() {
+        shadowOf(app).grantPermissions(ACCESS_COARSE_LOCATION, ACCESS_BACKGROUND_LOCATION)
+        ActivityScenario.launch(MainActivity::class.java).use {
+            click("Choose a city")
+            back()
+            click("Use current location")
+            shows("Done")
+            compose.onNodeWithContentDescription("Back").assertDoesNotExist()
         }
     }
 
@@ -115,7 +126,7 @@ class AppFlowTest {
         val saved = android.os.Bundle().apply { putStringArrayList("stack", arrayListOf("HOME", "SETTINGS")) }
         org.robolectric.Robolectric.buildActivity(MainActivity::class.java).use {
             it.create(saved).start().resume().visible()
-            shows("Temperature")
+            shows("Temperature unit")
         }
     }
 

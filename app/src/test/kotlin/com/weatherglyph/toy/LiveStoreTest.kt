@@ -69,6 +69,20 @@ class LiveStoreTest {
     }
 
     @Test
+    fun theReadingKeepsItsOwnPlace() {
+        val store = LiveStore(prefs)
+        store.saveReading(answer, 1, false)
+        assertNull(store.shown.second)
+        store.place = Fix(Place.ofTenths(210, 1058), 1)
+        store.saveReading(answer, 2, false)
+        // The phone has moved, and no forecast for the new place has arrived.
+        store.place = Fix(Place.ofTenths(108, 1067), 3)
+        assertEquals(Place.ofTenths(210, 1058), LiveStore(prefs).shown.second)
+        store.city = City("Tokyo", 357, 1397)
+        assertEquals(null to null, store.shown)
+    }
+
+    @Test
     fun parsesOnceUntilTheNextReading() {
         val store = LiveStore(prefs)
         store.saveReading(answer, 1, false)

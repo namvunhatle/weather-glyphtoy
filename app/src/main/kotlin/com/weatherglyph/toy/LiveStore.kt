@@ -78,19 +78,38 @@ class LiveStore(private val prefs: SharedPreferences) : WeatherStore {
     private fun belongs(key: String, choice: String = source) = prefs.getString(key, FOLLOW) == choice
 
     override val reading: Reading?
+        get() = shown.first
+
+    /**
+     * The reading to show and the place it was fetched for, from one copy of the preferences, so that a name
+     * made from the place can never belong to another reading. The place is null for readings saved before
+     * it was kept with them.
+     */
+    val shown: Pair<Reading?, Place?>
         get() {
-            if (!belongs("answerSource")) return null
-            val answer = prefs.getString("answer", null) ?: return null
-            val fetchedAt = prefs.getLong("fetchedAt", 0)
-            val oldPlace = prefs.getBoolean("oldPlace", false)
+            val all = prefs.all
+            val city = (all["cityName"] as String?)
+                ?.let { City(it, all["cityLat"] as Int? ?: 0, all["cityLon"] as Int? ?: 0) }
+            if ((all["answerSource"] ?: FOLLOW) != sourceOf(city)) return null to null
+            val answer = all["answer"] as String? ?: return null to null
+            val fetchedAt = all["fetchedAt"] as Long? ?: 0
+            val oldPlace = all["oldPlace"] as Boolean? ?: false
             val known = parsed?.takeIf { it.answer == answer && it.fetchedAt == fetchedAt && it.oldPlace == oldPlace }
                 ?: Parsed(answer, fetchedAt, oldPlace, parseReading(answer, fetchedAt, oldPlace)).also { parsed = it }
-            return known.reading
+            val lat = all["answerLat"] as Int?
+            val lon = all["answerLon"] as Int?
+            val place = if (known.reading == null || lat == null || lon == null) null else Place.ofTenths(lat, lon)
+            return known.reading to place
         }
 
     override fun saveReading(answer: String, fetchedAt: Long, oldPlace: Boolean) {
-        prefs.edit().putString("answer", answer).putLong("fetchedAt", fetchedAt).putBoolean("oldPlace", oldPlace)
-            .putString("answerSource", updatingFor ?: source).apply()
+        val edit = prefs.edit().putString("answer", answer).putLong("fetchedAt", fetchedAt)
+            .putBoolean("oldPlace", oldPlace).putString("answerSource", updatingFor ?: source)
+        // The update saves the place it asks for just before the answer.
+        val at = place?.place
+        if (at == null) edit.remove("answerLat").remove("answerLon")
+        else edit.putInt("answerLat", at.latTenths).putInt("answerLon", at.lonTenths)
+        edit.apply()
     }
 
     // A place saved by 0.3.0 has no time and counts as the oldest.

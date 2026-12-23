@@ -8,10 +8,13 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -19,6 +22,7 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -34,6 +38,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.weatherglyph.toy.core.Art
 import com.weatherglyph.toy.core.Condition
 import com.weatherglyph.toy.core.HOUR_MS
+import com.weatherglyph.toy.core.Place
 import com.weatherglyph.toy.core.Problem
 import com.weatherglyph.toy.core.Reading
 import com.weatherglyph.toy.core.Renderer
@@ -46,8 +51,11 @@ import com.weatherglyph.toy.ui.AppState
 import com.weatherglyph.toy.ui.AppTheme
 import com.weatherglyph.toy.ui.HomeScreen
 import com.weatherglyph.toy.ui.LocalArt
+import com.weatherglyph.toy.ui.LocalPlaceNames
+import com.weatherglyph.toy.ui.PlaceNames
 import com.weatherglyph.toy.ui.toyFrame
 import java.time.ZoneOffset
+import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -160,31 +168,101 @@ class HomeTest {
     }
 
     @Test
-    fun `the weather picture is chosen in its row, above the unit`() {
+    fun `the weather picture is a switch, between Location and the unit`() {
         var chosen: Boolean? = null
         show(state, Actions(setPicture = { chosen = it }))
-        val on = compose.onNodeWithContentDescription("Weather picture on")
-        val off = compose.onNodeWithContentDescription("Weather picture off")
-        on.assertIsSelected().assert(radio)
-        off.assertIsNotSelected().assert(radio)
-        off.performScrollTo().performClick()
+        val row = compose.onNodeWithText("Weather picture")
+        row.assertIsOn().assert(role(Role.Switch)).assertHeightIsAtLeast(48.dp)
+        row.performScrollTo().performClick()
         assertEquals(false, chosen)
-        val row = compose.onNodeWithText("Weather picture").getUnclippedBoundsInRoot()
-        assertTrue(row.bottom < compose.onNodeWithText("Temperature").getUnclippedBoundsInRoot().top)
-        assertTrue(row.top > compose.onNodeWithText("Location").getUnclippedBoundsInRoot().bottom)
+        val bounds = row.getUnclippedBoundsInRoot()
+        assertTrue(bounds.bottom <= compose.onNodeWithText("Temperature unit").getUnclippedBoundsInRoot().top)
+        assertTrue(bounds.top >= compose.onNodeWithText("Location").getUnclippedBoundsInRoot().bottom)
     }
 
     @Test
-    fun `without a picture the matrix is described by its temperature`() {
+    fun `without a picture the switch is off and the matrix is described by its temperature`() {
         show(state.copy(picture = false))
         compose.onNodeWithContentDescription("20 degrees").assertExists()
-        compose.onNodeWithContentDescription("Weather picture off").assertIsSelected()
+        compose.onNodeWithText("Weather picture").assertIsOff()
     }
 
     @Test
     fun `without a picture an old reading says so`() {
         show(old.copy(picture = false))
         compose.onNodeWithContentDescription("Old reading, 20 degrees").assertExists()
+    }
+
+    @Test
+    fun `the unit has two sides, the chosen one selected`() {
+        show(state)
+        compose.onNodeWithContentDescription("Celsius").assertIsSelected().assert(role(Role.RadioButton))
+            .assertHeightIsAtLeast(48.dp).assertWidthIsAtLeast(48.dp)
+        compose.onNodeWithContentDescription("Fahrenheit").assertIsNotSelected().assert(role(Role.RadioButton))
+            .assertHeightIsAtLeast(48.dp).assertWidthIsAtLeast(48.dp)
+    }
+
+    @Test
+    fun `Location and Toy setup are buttons, and only the current location has the pointer`() {
+        var shown by mutableStateOf(state)
+        var location = 0
+        var setup = 0
+        compose.setContent {
+            AppTheme { HomeScreen(shown, Actions(openLocation = { location++ }, openTurnOn = { setup++ })) }
+        }
+        compose.onNodeWithContentDescription("current location", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("Location").assert(role(Role.Button)).performScrollTo().performClick()
+        compose.onNodeWithText("Toy setup").assert(role(Role.Button)).performScrollTo().performClick()
+        assertEquals(1 to 1, location to setup)
+        shown = state.copy(city = City("Tokyo", 357, 1397))
+        compose.onNodeWithContentDescription("current location", useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun `the name follows the place of the reading, and never shows an earlier one`() {
+        val hanoi = Place.ofTenths(210, 1058)
+        val saigon = Place.ofTenths(108, 1067)
+        val wait = CompletableDeferred<Unit>()
+        val names = object : PlaceNames {
+            override fun known(place: Place) = null
+            override suspend fun find(place: Place): String? {
+                if (place == saigon) wait.await()
+                return if (place == hanoi) "Hanoi" else "Ho Chi Minh City"
+            }
+        }
+        var shown by mutableStateOf(state)
+        compose.setContent {
+            CompositionLocalProvider(LocalPlaceNames provides names) { AppTheme { HomeScreen(shown, Actions()) } }
+        }
+        says("Current")
+        shown = state.copy(readingPlace = hanoi)
+        says("Hanoi")
+        shown = state.copy(readingPlace = saigon)
+        compose.waitForIdle()
+        silent("Hanoi")
+        says("Current")
+        wait.complete(Unit)
+        compose.waitForIdle()
+        says("Ho Chi Minh City")
+        shown = state
+        silent("Ho Chi Minh City")
+    }
+
+    @Test
+    fun `the problem and its button stay in every view`() {
+        var shown by mutableStateOf(old.copy(problem = Problem.OFFLINE))
+        compose.setContent { AppTheme { HomeScreen(shown, Actions()) } }
+        repeat(View.entries.size) { view ->
+            says("No updates for 3 h. No connection.")
+            says("Update now")
+            compose.onNodeWithTag("dot-on-$view").assertExists()
+            compose.onNode(matrix).performClick()
+        }
+        compose.onNodeWithTag("dot-on-0").assertExists()
+    }
+
+    private val matrix = SemanticsMatcher("shows the next view") {
+        it.config.getOrNull(SemanticsActions.OnClick)?.label?.startsWith("show ") == true
     }
 
     @Test
@@ -204,7 +282,7 @@ class HomeTest {
         assertArrayEquals(Renderer.ledFrame(weather, art = art), frame)
     }
 
-    private val radio = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton)
+    private fun role(role: Role) = SemanticsMatcher.expectValue(SemanticsProperties.Role, role)
 
     @Test
     fun `a long press on the credit opens the test tools`() {
@@ -228,10 +306,16 @@ class HomeTest {
     fun `at 360dp every row and the credit stay on one line`() {
         show(state)
         listOf(
-            "Location", "Current", "Weather picture", "On", "Off", "Temperature", "°C", "°F", "Glyph Matrix",
-            "Set up", "Weather data by Open-Meteo.com, CC BY 4.0",
+            "Location", "Current", "Weather picture", "Temperature unit", "°C", "°F", "Toy setup",
+            "Weather data by Open-Meteo.com, CC BY 4.0",
         ).forEach {
             assertEquals(it, 1, layout(it).lineCount)
+        }
+        // Beside their titles, not below them.
+        listOf("Location" to "Current", "Temperature unit" to "°C").forEach { (title, value) ->
+            val a = compose.onNodeWithText(title, useUnmergedTree = true).getUnclippedBoundsInRoot()
+            val b = compose.onNodeWithText(value, useUnmergedTree = true).getUnclippedBoundsInRoot()
+            assertTrue(title, b.top < a.bottom && b.left > a.right)
         }
     }
 
@@ -240,7 +324,7 @@ class HomeTest {
         var picture by mutableStateOf(true)
         var unit by mutableStateOf(TempUnit.CELSIUS)
         compose.setContent { AppTheme { HomeScreen(state.copy(picture = picture, unit = unit), Actions()) } }
-        fun places() = listOf("Weather picture", "On", "Off", "Temperature", "°C", "°F").map {
+        fun places() = listOf("Weather picture", "Temperature unit", "°C", "°F", "Toy setup").map {
             compose.onNodeWithText(it, useUnmergedTree = true).getUnclippedBoundsInRoot()
         }
         val before = places()

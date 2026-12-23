@@ -1,17 +1,27 @@
 package com.weatherglyph.toy.ui
 
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.text.appendInlineContent
@@ -23,7 +33,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -33,7 +49,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.Placeholder
 import androidx.compose.ui.text.PlaceholderVerticalAlign
 import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -54,7 +69,7 @@ import com.weatherglyph.toy.testToolsPress
 
 /** The one main screen: what the toy shows, how fresh it is, and the few things to choose. */
 @Composable
-fun HomeScreen(state: AppState, actions: Actions) = Page(top = MatrixTop) {
+fun HomeScreen(state: AppState, actions: Actions) = Page(top = 0.dp) {
     val kind = homeKind(state.reading, state.now, state.problem)
     val sample = state.sample
     val weather = if (sample != null) {
@@ -74,21 +89,28 @@ fun HomeScreen(state: AppState, actions: Actions) = Page(top = MatrixTop) {
     var view by rememberSaveable { mutableStateOf(View.NOW) }
     val next = View.entries[(view.ordinal + 1) % View.entries.size]
 
-    Matrix(
-        weather,
-        description(weather, view, state.picture),
-        state.motion,
-        Modifier.fillMaxWidth(0.82f).align(Alignment.CenterHorizontally),
-        view,
-        clickLabel = stringResource(R.string.show_view, stringResource(name(next))),
-        onClick = { view = next },
-        picture = state.picture,
-    )
-    val line = Modifier.fillMaxWidth().padding(top = Space.l).semantics { liveRegion = LiveRegionMode.Polite }
-    when {
-        view != View.NOW -> Text(stringResource(name(view)), line, style = Type.small, textAlign = TextAlign.Center)
-        problem != null -> ProblemLine(problemText(state, kind, problem), line)
-        else -> Text(updated(state), line, style = Type.small, textAlign = TextAlign.Center)
+    PhoneBack(Modifier.fullBleed()) { place ->
+        Matrix(
+            weather,
+            description(weather, view, state.picture),
+            state.motion,
+            place,
+            view,
+            clickLabel = stringResource(R.string.show_view, stringResource(name(next))),
+            onClick = { view = next },
+            picture = state.picture,
+        )
+    }
+    ViewDots(view)
+    val line = Modifier.fillMaxWidth()
+    Column(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
+        if (view != View.NOW) Text(stringResource(name(view)), line, style = Type.small, textAlign = TextAlign.Center)
+        if (problem != null) {
+            if (view != View.NOW) Gap(Space.xs)
+            ProblemLine(problemText(state, kind, problem), line)
+        } else if (view == View.NOW) {
+            Text(updated(state), line, style = Type.small, textAlign = TextAlign.Center)
+        }
     }
     if (problem != null) {
         Gap(Space.l)
@@ -104,19 +126,80 @@ fun HomeScreen(state: AppState, actions: Actions) = Page(top = MatrixTop) {
             modifier = Modifier.clickable(role = Role.Button, onClick = actions.openLocation),
             first = true,
         ) {
-            Value(state.city?.name ?: stringResource(R.string.current))
+            Place(state)
         }
-        Line(stringResource(R.string.weather_picture), padding = Space.xs) {
-            PictureChoice(state.picture, actions.setPicture)
+        // The whole row is the switch.
+        Line(
+            stringResource(R.string.weather_picture),
+            Modifier.toggleable(state.picture, role = Role.Switch, onValueChange = actions.setPicture),
+        ) {
+            Toggle(state.picture, state.motion)
         }
         Line(stringResource(R.string.temperature_unit), padding = Space.xs) { Units(state.unit, actions.setUnit) }
         Line(
-            stringResource(R.string.glyph_matrix),
+            stringResource(R.string.toy_setup),
             modifier = Modifier.clickable(role = Role.Button, onClick = actions.openTurnOn),
         ) {
-            Value(stringResource(R.string.set_up))
+            Chevron()
         }
         Credit(actions.openTestTools)
+    }
+}
+
+/** Which of the toy's three views the matrix shows. */
+@Composable
+private fun ViewDots(view: View) {
+    Row(
+        Modifier.fillMaxWidth().padding(top = Space.m, bottom = Space.s + Space.xs),
+        horizontalArrangement = Arrangement.spacedBy(Space.s, Alignment.CenterHorizontally),
+    ) {
+        View.entries.forEach {
+            Box(
+                Modifier.size(6.dp).background(if (it == view) Palette.foreground else Palette.border, CircleShape)
+                    .testTag(if (it == view) "dot-on-${it.ordinal}" else "dot-${it.ordinal}"),
+            )
+        }
+    }
+}
+
+/** The city, or where the phone was for the reading on show. */
+@Composable
+private fun Place(state: AppState) {
+    Row(horizontalArrangement = Arrangement.spacedBy(Space.s), verticalAlignment = Alignment.CenterVertically) {
+        if (state.city == null) {
+            Icon(R.drawable.ic_navigation, 14.dp, Palette.muted, stringResource(R.string.current_location_spoken))
+        }
+        Text(
+            state.city?.name ?: placeName(state) ?: stringResource(R.string.current),
+            Modifier.weight(1f, fill = false),
+            style = Type.body.copy(color = Palette.muted),
+            textAlign = TextAlign.End,
+        )
+        Chevron()
+    }
+}
+
+/** A switch as drawn. The row around it takes the taps and says the state. */
+@Composable
+private fun Toggle(on: Boolean, motion: Boolean) {
+    val at by animateDpAsState(if (on) 26.dp else 6.dp, if (motion) tween(150) else snap(), label = "switch")
+    Canvas(Modifier.size(48.dp, 28.dp)) {
+        val round = CornerRadius(size.height / 2)
+        if (on) {
+            drawRoundRect(Palette.foreground, cornerRadius = round)
+        } else {
+            val edge = 2.dp.toPx()
+            drawRoundRect(
+                Palette.radio, Offset(edge / 2, edge / 2), Size(size.width - edge, size.height - edge), round,
+                style = Stroke(edge),
+            )
+        }
+        val thumb = 16.dp.toPx()
+        drawCircle(
+            if (on) Palette.background else Palette.radio,
+            radius = thumb / 2,
+            center = Offset(at.toPx() + thumb / 2, size.height / 2),
+        )
     }
 }
 
@@ -224,47 +307,51 @@ private fun Fix(state: AppState, cause: Cause, actions: Actions) {
     }
 }
 
+/**
+ * The two units in one button, the chosen side filled. Each side is its own target of at least 48, and the
+ * outline drawn behind them is lower than the targets.
+ */
 @Composable
-private fun PictureChoice(picture: Boolean, onChoose: (Boolean) -> Unit) = Choice(
-    listOf(true, false),
-    picture,
-    text = { stringResource(if (it) R.string.on else R.string.off) },
-    name = { stringResource(if (it) R.string.picture_on else R.string.picture_off) },
-    onChoose,
-)
-
-@Composable
-private fun Units(chosen: TempUnit, onChoose: (TempUnit) -> Unit) = Choice(
-    TempUnit.entries,
-    chosen,
-    text = { if (it == TempUnit.CELSIUS) "°C" else "°F" },
-    name = { stringResource(if (it == TempUnit.CELSIUS) R.string.celsius else R.string.fahrenheit) },
-    onChoose,
-)
-
-/** Two values side by side, the chosen one bright. Each is its own target of at least 48. */
-@Composable
-private fun <T> Choice(
-    options: List<T>,
-    chosen: T,
-    text: @Composable (T) -> String,
-    name: @Composable (T) -> String,
-    onChoose: (T) -> Unit,
-) {
-    // The empty end of the last target hangs into the page's margin, so that its text lines up with the other values.
-    val width = rememberTextMeasurer().measure(text(options.last()), Type.body).size.width
-    val spare = with(LocalDensity.current) { 43.dp - width.toDp() }.coerceAtLeast(5.dp)
-    Row(Modifier.offset(x = spare).selectableGroup(), horizontalArrangement = Arrangement.Start) {
-        options.forEachIndexed { i, option ->
-            val spoken = name(option)
+private fun Units(chosen: TempUnit, onChoose: (TempUnit) -> Unit) {
+    Row(
+        Modifier.drawBehind {
+            val line = 1.dp.toPx()
+            val inset = 7.dp.toPx()
+            val height = size.height - 2 * inset
+            drawRoundRect(
+                Palette.border, Offset(line / 2, inset + line / 2), Size(size.width - line, height - line),
+                CornerRadius(height / 2), style = Stroke(line),
+            )
+        }.height(IntrinsicSize.Min).selectableGroup(),
+    ) {
+        TempUnit.entries.forEach { unit ->
+            val first = unit == TempUnit.CELSIUS
+            val spoken = stringResource(if (first) R.string.celsius else R.string.fahrenheit)
             Box(
-                Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-                    .selectable(option == chosen, role = Role.RadioButton, onClick = { onChoose(option) })
+                Modifier.widthIn(min = 48.dp).heightIn(min = 48.dp).fillMaxHeight()
+                    .selectable(unit == chosen, role = Role.RadioButton, onClick = { onChoose(unit) })
                     .semantics { contentDescription = spoken }
-                    .padding(horizontal = 5.dp),
-                contentAlignment = if (i == 0) Alignment.CenterEnd else Alignment.CenterStart,
+                    .padding(
+                        start = if (first) 3.dp else 0.dp, end = if (first) 0.dp else 3.dp,
+                        top = 10.dp, bottom = 10.dp,
+                    ),
+                contentAlignment = Alignment.Center,
             ) {
-                Text(text(option), style = if (option == chosen) Type.medium else Type.body.copy(color = Palette.muted))
+                Box(
+                    Modifier.widthIn(min = 45.dp).heightIn(min = 28.dp)
+                        .background(if (unit == chosen) Palette.foreground else Color.Transparent, CircleShape)
+                        .padding(horizontal = Space.s),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        if (first) "°C" else "°F",
+                        style = if (unit == chosen) {
+                            Type.medium.copy(color = Palette.background)
+                        } else {
+                            Type.body.copy(color = Palette.muted)
+                        },
+                    )
+                }
             }
         }
     }

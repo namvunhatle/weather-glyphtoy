@@ -41,6 +41,7 @@ import com.weatherglyph.toy.ui.AppTheme
 import com.weatherglyph.toy.ui.HomeScreen
 import com.weatherglyph.toy.ui.LocationForm
 import com.weatherglyph.toy.ui.LocalArt
+import com.weatherglyph.toy.ui.LocalPlaceNames
 import com.weatherglyph.toy.ui.LocationScreen
 import com.weatherglyph.toy.ui.TurnOnScreen
 import com.weatherglyph.toy.ui.WelcomeScreen
@@ -53,6 +54,7 @@ class MainActivity : ComponentActivity() {
     private val live by lazy { LiveWeather.get(this) }
     private val search by lazy { CitySearch { live.connected } }
     private val art by lazy { ArtStore(assets) }
+    private val names by lazy { CityNames { assets.open("cities.tsv") } }
     private var state by mutableStateOf(AppState(now = 0))
     private var stack by mutableStateOf(listOf(Screen.WELCOME))
 
@@ -66,7 +68,7 @@ class MainActivity : ComponentActivity() {
     // A button has sent the user to Android's settings to put something right.
     private var fixing = false
 
-    // The Location screen opens on "One city", from "Choose a city".
+    // From "Choose a city", the Location screen opens with nothing chosen.
     private var wantCity = false
 
     private val askApproximate = registerForActivityResult(ActivityResultContracts.RequestPermission()) { allowed ->
@@ -74,10 +76,8 @@ class MainActivity : ComponentActivity() {
         live.store.askedApproximate = !allowed
         live.store.deniedForGood = !allowed &&
             (live.store.deniedForGood || refusedForGood(rationaleBefore, rationale()))
-        if (allowed) {
-            // On the Location screen a saved city stays until "Done" or "Continue". The first screen's button settles it.
-            if (live.store.city == null || stack.last() == Screen.WELCOME) commitFollow()
-        }
+        // Only asked for after "current location" was chosen, so the choice is saved at once.
+        if (allowed) commitFollow()
         // The first screen only asks. What comes of it, and the second question, is on the Location screen.
         if (stack.last() == Screen.WELCOME) afterAllowing(allowed)
         read()
@@ -100,7 +100,9 @@ class MainActivity : ComponentActivity() {
             ?: startStack(live.store.onboarded)
         read()
         if (live.store.onboarded && store.load().live) startLive()
-        setContent { AppTheme { CompositionLocalProvider(LocalArt provides { art[it] }) { App() } } }
+        setContent {
+            AppTheme { CompositionLocalProvider(LocalArt provides { art[it] }, LocalPlaceNames provides names) { App() } }
+        }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -165,7 +167,7 @@ class MainActivity : ComponentActivity() {
                 when (screen) {
                     Screen.WELCOME -> WelcomeScreen(state, actions)
                     Screen.LOCATION -> Location()
-                    Screen.TURN_ON -> TurnOnScreen(state, actions)
+                    Screen.TURN_ON -> TurnOnScreen(state, setup = !live.store.onboarded, actions)
                     Screen.HOME -> HomeScreen(state, actions)
                     Screen.TEST_TOOLS -> TestToolsScreen(state, store, ::onLiveChanged, actions)
                 }
@@ -177,17 +179,14 @@ class MainActivity : ComponentActivity() {
     private fun Location() {
         var form by rememberSaveable(
             stateSaver = listSaver(
-                save = { listOf(it.oneCity, it.query, it.picked?.name, it.picked?.latTenths, it.picked?.lonTenths) },
-                restore = {
-                    val name = it[2] as String?
-                    LocationForm(
-                        oneCity = it[0] as Boolean,
-                        query = it[1] as String,
-                        picked = name?.let { _ -> City(name, it[3] as Int, it[4] as Int) },
-                    )
-                },
+                save = { listOf(it.current, it.query) },
+                restore = { LocationForm(current = it[0] as Boolean, query = it[1] as String) },
             ),
-        ) { mutableStateOf(LocationForm(oneCity = wantCity || live.store.city != null, picked = live.store.city)) }
+        ) { mutableStateOf(LocationForm(current = live.store.city == null && !wantCity)) }
+        // Chosen before it was allowed: saved as soon as Android allows it, here or in its settings.
+        LaunchedEffect(form.current, state.approximateAllowed) {
+            if (form.current && state.approximateAllowed && live.store.city != null) actions.saveFollow()
+        }
         var attempt by rememberSaveable { mutableIntStateOf(0) }
         val query = form.query.trim()
         LaunchedEffect(query, attempt) {
@@ -233,12 +232,21 @@ class MainActivity : ComponentActivity() {
                 commitFollow()
                 leaveLocation()
             },
-            pickCity = { city ->
-                if (city != live.store.city) live.store.city = city
-                startLive()
-                updateNow()
-                leaveLocation()
+            saveFollow = {
+                commitFollow()
+                read()
             },
+            // Saved at once. From Home that is all; the first run stays, to go on with "Continue".
+            pickCity = { city ->
+                if (city != live.store.city) {
+                    live.store.city = city
+                    startLive()
+                    updateNow()
+                }
+                if (live.store.onboarded) back()
+            },
+            next = { go(Screen.TURN_ON) },
+            back = ::back,
             openAppSettings = { fix(::openAppSettings) },
             openLocationSettings = {
                 fix { open(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS), R.string.no_settings) }
@@ -340,9 +348,11 @@ class MainActivity : ComponentActivity() {
         // Allowed in Android's settings: an earlier refusal for good no longer holds.
         if (granted(ACCESS_COARSE_LOCATION) && live.store.deniedForGood) live.store.deniedForGood = false
         val choice = store.load()
+        val (reading, readingPlace) = live.store.shown
         state = AppState(
             now = System.currentTimeMillis(),
-            reading = live.store.reading,
+            reading = reading,
+            readingPlace = readingPlace,
             problem = live.store.attempts.problem,
             city = live.store.city,
             unit = choice.unit,

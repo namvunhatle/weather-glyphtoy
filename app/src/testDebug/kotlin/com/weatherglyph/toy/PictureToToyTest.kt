@@ -5,10 +5,12 @@ import android.content.Intent
 import android.os.Looper
 import android.provider.Settings
 import androidx.compose.ui.graphics.toPixelMap
-import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ActivityScenario
@@ -129,11 +131,11 @@ class PictureToToyTest {
 
         ActivityScenario.launch(MainActivity::class.java).use {
             appShows(picture = true)
+            val row = compose.onNodeWithText("Weather picture")
             for (picture in listOf(false, true)) {
-                val name = if (picture) "Weather picture on" else "Weather picture off"
-                compose.onNodeWithContentDescription(name).performScrollTo().performClick()
+                row.performScrollTo().performClick()
                 compose.waitForIdle()
-                compose.onNodeWithContentDescription(name).assertIsSelected()
+                if (picture) row.assertIsOn() else row.assertIsOff()
                 toyShows(picture)
                 appShows(picture)
             }

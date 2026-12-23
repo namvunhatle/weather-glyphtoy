@@ -5,11 +5,11 @@
     <string name="toy_summary">Current weather and temperature. Long press for the next 3 hours, then high and low.</string>
     <string name="welcome_title">Weather for the Glyph Matrix</string>
     <string name="use_current_location">Use current location</string>
-    <string name="set_up">Set up</string>
 
     <string name="current_location">Current location</string>
     <string name="current">Current</string>
-    <string name="city">City</string>
+    <string name="current_location_spoken">current location</string>
+    <string name="back">Back</string>
     <string name="location_denied">Location access is off. Allow it in app settings or choose a city.</string>
     <string name="location_needs_always">Choose “%1$s” to keep the weather updated.</string>
     <string name="location_always_denied">In app settings, set Location to “%1$s” to keep the weather updated.</string>
@@ -23,18 +23,18 @@
     <string name="choose_city">Choose a city</string>
     <string name="next_step">Continue</string>
     <string name="done">Done</string>
-    <string name="search_city">Search</string>
+    <string name="search_city">Search for a city</string>
     <string name="searching">Searching…</string>
     <string name="search_none">No results.</string>
     <string name="search_failed">Search unavailable.</string>
     <string name="search_retry">Try again</string>
 
     <string name="background_updates">Background updates</string>
-    <string name="allow">Allow</string>
-    <string name="allowed">Allowed</string>
+    <string name="background_sub">Allow Weather Glyph in the list.</string>
+    <string name="open_battery_settings">Open battery settings</string>
     <string name="glyph_toys">Glyph Toys</string>
     <string name="glyph_toys_sub">Add Weather, then set it as always-on.</string>
-    <string name="open">Open</string>
+    <string name="open_glyph_toys">Open Glyph Toys</string>
 
     <string name="updated_now">Updated just now</string>
     <string name="updated_minutes">Updated %1$d min ago</string>
@@ -67,15 +67,13 @@
     <string name="updating">Updating…</string>
 
     <string name="location">Location</string>
-    <string name="glyph_matrix">Glyph Matrix</string>
+    <string name="toy_setup">Toy setup</string>
     <string name="weather_picture">Weather picture</string>
     <string name="on">On</string>
     <string name="off">Off</string>
-    <string name="picture_on">Weather picture on</string>
-    <string name="picture_off">Weather picture off</string>
     <string name="matrix_temperature">%1$d degrees</string>
     <string name="matrix_temperature_old">Old reading, %1$d degrees</string>
-    <string name="temperature_unit">Temperature</string>
+    <string name="temperature_unit">Temperature unit</string>
     <string name="celsius">Celsius</string>
     <string name="fahrenheit">Fahrenheit</string>
     <string name="attribution">Weather data by Open-Meteo.com, CC BY 4.0</string>

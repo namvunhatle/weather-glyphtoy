@@ -7,6 +7,8 @@ import android.content.pm.PackageManager.PERMISSION_GRANTED
 import android.os.Looper
 import android.provider.Settings
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -14,7 +16,11 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.test.core.app.ActivityScenario
+import com.sun.net.httpserver.HttpServer
 import com.weatherglyph.toy.core.Attempts
+import com.weatherglyph.toy.core.Fix
+import com.weatherglyph.toy.core.Place
+import java.net.InetSocketAddress
 import com.weatherglyph.toy.core.HOUR_MS
 import com.weatherglyph.toy.core.Problem
 import org.junit.After
@@ -103,16 +109,105 @@ class ReviewFlowTest {
         }
     }
 
-    @Test
-    fun `4 allowing location keeps the saved city until Done`() {
-        val hanoi = City("Hanoi", 210, 1058)
+    private val hanoi = City("Hanoi", 210, 1058)
+
+    private fun followFromCity() {
         live.store.city = hanoi
         live.store.saveReading(ChosenPlaceTest.SAMPLE, System.currentTimeMillis(), false)
+    }
+
+    @Test
+    fun `4 the saved city stays until current location is allowed, then is replaced at once`() {
+        followFromCity()
         ActivityScenario.launch(MainActivity::class.java).use {
             toLocation()
             click("Current location")
-            it.answer("Allow location", granted = true, rationaleAfter = false)
+            it.answer("Allow location", granted = false, rationaleAfter = true)
             assertEquals(hanoi, live.store.city)
+            it.answer("Ask again", granted = true, rationaleAfter = false)
+            assertEquals(null, live.store.city)
+        }
+    }
+
+    @Test
+    fun `tapping current location saves it at once when it is allowed`() {
+        shadowOf(app).grantPermissions(ACCESS_COARSE_LOCATION)
+        followFromCity()
+        ActivityScenario.launch(MainActivity::class.java).use {
+            toLocation()
+            assertEquals(hanoi, live.store.city)
+            click("Current location")
+            compose.waitForIdle()
+            assertEquals(null, live.store.city)
+            compose.onNodeWithText("Done").assertDoesNotExist()
+        }
+    }
+
+    /** A local server stands in for the city search. */
+    private fun searchFinds(scenario: ActivityScenario<MainActivity>, run: () -> Unit) {
+        val body = """{"results":[{"name":"Tokyo","latitude":35.69,"longitude":139.69}],"generationtime_ms":1}"""
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/") {
+            it.sendResponseHeaders(200, body.length.toLong())
+            it.responseBody.use { out -> out.write(body.toByteArray()) }
+        }
+        server.start()
+        try {
+            val search = CitySearch("http://127.0.0.1:${server.address.port}/search") { true }
+            scenario.onActivity {
+                MainActivity::class.java.getDeclaredField("search\$delegate").apply { isAccessible = true }
+                    .set(it, lazyOf(search))
+            }
+            run()
+        } finally {
+            server.stop(0)
+        }
+    }
+
+    private fun pickTokyo() {
+        compose.onNode(hasSetTextAction()).performTextInput("Tokyo")
+        compose.waitUntil(5_000) { compose.onAllNodes(hasText("Tokyo") and isSelectable()).fetchSemanticsNodes().size == 1 }
+        compose.onNode(hasText("Tokyo") and isSelectable()).performScrollTo().performClick()
+        compose.waitForIdle()
+    }
+
+    @Test
+    fun `from Home a picked city is saved at once and the app goes back`() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            searchFinds(it) {
+                toLocation()
+                pickTokyo()
+                assertEquals(City("Tokyo", 357, 1397), live.store.city)
+                shows("Temperature unit")
+                shows("Tokyo")
+            }
+        }
+    }
+
+    @Test
+    fun `in the first run a picked city is saved at once and Continue leads on`() {
+        live.store.onboarded = false
+        ActivityScenario.launch(MainActivity::class.java).use {
+            searchFinds(it) {
+                click("Choose a city")
+                compose.onNodeWithText("Continue").assertDoesNotExist()
+                pickTokyo()
+                assertEquals(City("Tokyo", 357, 1397), live.store.city)
+                click("Continue")
+                shows("Glyph Toys")
+                click("Done")
+                shows("Temperature unit")
+                assertEquals(City("Tokyo", 357, 1397), live.store.city)
+            }
+        }
+    }
+
+    @Test
+    fun `the Location row names the place of the reading`() {
+        live.store.place = Fix(Place.ofTenths(210, 1058), System.currentTimeMillis())
+        live.store.saveReading(ChosenPlaceTest.SAMPLE, System.currentTimeMillis(), false)
+        ActivityScenario.launch(MainActivity::class.java).use {
+            compose.waitUntil(10_000) { compose.onAllNodes(hasText("Hanoi")).fetchSemanticsNodes().isNotEmpty() }
         }
     }
 
@@ -123,7 +218,7 @@ class ReviewFlowTest {
         ActivityScenario.launch(MainActivity::class.java).use {
             it.answer("Use current location", granted = true, rationaleAfter = false)
             assertEquals(null, live.store.city)
-            compose.onNodeWithText("Search").assertDoesNotExist()
+            compose.onNode(hasSetTextAction()).assertExists()
             shows("Not now")
         }
     }
@@ -132,7 +227,6 @@ class ReviewFlowTest {
     fun `6 the search field reads out what was typed`() {
         ActivityScenario.launch(MainActivity::class.java).use {
             toLocation()
-            click("City")
             compose.onNode(hasSetTextAction()).performTextInput("H")
             compose.waitForIdle()
             val config = compose.onNode(hasSetTextAction()).fetchSemanticsNode().config

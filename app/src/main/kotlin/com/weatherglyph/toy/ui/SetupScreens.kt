@@ -2,11 +2,11 @@ package com.weatherglyph.toy.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -21,6 +21,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -29,7 +30,6 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
@@ -48,13 +48,10 @@ import com.weatherglyph.toy.locationStep
 private val Sample = Weather(Condition.PARTLY, 27, emptyList(), null, null)
 
 @Composable
-fun WelcomeScreen(state: AppState, actions: Actions) = Page(top = MatrixTop) {
-    Matrix(
-        Sample,
-        stringResource(R.string.matrix_now, stringResource(R.string.partly), Sample.temp),
-        state.motion,
-        Modifier.fillMaxWidth(0.82f).align(Alignment.CenterHorizontally),
-    )
+fun WelcomeScreen(state: AppState, actions: Actions) = Page(top = 0.dp) {
+    PhoneBack(Modifier.fullBleed()) { place ->
+        Matrix(Sample, stringResource(R.string.matrix_now, stringResource(R.string.partly), Sample.temp), state.motion, place)
+    }
     End {
         Title(stringResource(R.string.welcome_title))
         Gap(Space.s)
@@ -66,15 +63,14 @@ fun WelcomeScreen(state: AppState, actions: Actions) = Page(top = MatrixTop) {
     }
 }
 
-/** What has been picked and typed on the Location screen, not saved yet. */
+/** What is chosen and typed on the Location screen. [current] is "Current location", which may not be allowed yet. */
 data class LocationForm(
-    val oneCity: Boolean = false,
+    val current: Boolean = true,
     val query: String = "",
     val search: SearchState = SearchState.Idle,
-    val picked: City? = null,
 )
 
-/** [setup] is true in the first run, where the button leads on to the next step. */
+/** A choice is saved as soon as it is made. [setup] is true in the first run, where "Continue" leads on. */
 @Composable
 fun LocationScreen(
     state: AppState,
@@ -83,36 +79,54 @@ fun LocationScreen(
     onForm: (LocationForm) -> Unit,
     onRetry: () -> Unit,
     actions: Actions,
-) = Page {
-    Title(stringResource(R.string.location))
-    Gap(Space.l)
-    Option(stringResource(R.string.current_location), null, !form.oneCity) {
-        onForm(form.copy(oneCity = false))
+) = Page(top = Space.m) {
+    TopBar(stringResource(R.string.location), actions.back)
+    Gap(Space.m)
+    val focus = LocalFocusManager.current
+    val step = locationStep(
+        state.approximateAllowed, state.alwaysAllowed, state.askedApproximate, state.rationale, state.askedAlways,
+        state.deniedForGood,
+    )
+    Option(
+        stringResource(R.string.current_location),
+        // The reading on show is for a city until the choice is saved.
+        if (state.city == null) placeName(state) else null,
+        form.current,
+    ) {
+        focus.clearFocus()
+        onForm(form.copy(current = true))
     }
-    Gap(Space.s)
-    Option(stringResource(R.string.city), null, form.oneCity) {
-        onForm(form.copy(oneCity = true))
+    state.city?.let { city ->
+        Gap(Space.s)
+        Option(city.name, null, !form.current) {
+            focus.clearFocus()
+            onForm(form.copy(current = false))
+            actions.pickCity(city)
+        }
     }
-    if (form.oneCity) CityPicker(form, onForm, onRetry) else Follow(state, setup, actions)
-    if (form.oneCity) {
-        End {
-            Text(stringResource(R.string.city_privacy), style = Type.small)
+    if (form.current) FollowNote(state, step)
+    // A new field once a city is chosen, so that it is empty again.
+    key(state.city) {
+        CityPicker(form, state.city, onForm, onRetry) { city ->
+            focus.clearFocus()
+            onForm(LocationForm(current = false))
+            actions.pickCity(city)
+        }
+    }
+    End {
+        val city = !form.current || form.query.isNotBlank()
+        Text(stringResource(if (city) R.string.city_privacy else R.string.location_privacy), style = Type.small)
+        if (form.current) {
+            FollowButtons(state, step, setup, actions)
+        } else if (setup && state.city != null) {
             Gap(Space.l)
-            Cta(
-                stringResource(if (setup) R.string.next_step else R.string.done),
-                { form.picked?.let(actions.pickCity) },
-                enabled = form.picked != null,
-            )
+            Cta(stringResource(R.string.next_step), actions.next)
         }
     }
 }
 
 @Composable
-private fun ColumnScope.Follow(state: AppState, setup: Boolean, actions: Actions) {
-    val step = locationStep(
-        state.approximateAllowed, state.alwaysAllowed, state.askedApproximate, state.rationale, state.askedAlways,
-        state.deniedForGood,
-    )
+private fun FollowNote(state: AppState, step: LocationStep) {
     val note = when (step) {
         // Android's first question needs no explaining.
         LocationStep.NOT_ASKED, LocationStep.ALLOWED -> null
@@ -123,51 +137,49 @@ private fun ColumnScope.Follow(state: AppState, setup: Boolean, actions: Actions
     if (note != null) {
         Note(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) { Text(note, style = Type.small) }
     }
-    End {
-        Text(stringResource(R.string.location_privacy), style = Type.small)
-        Gap(Space.l)
-        when (step) {
-            LocationStep.NOT_ASKED -> Cta(stringResource(R.string.allow_location), actions.allowLocation)
-            LocationStep.DENIED -> {
-                Cta(stringResource(R.string.open_app_settings), actions.openAppSettings)
-                Gap(Space.s)
-                Ghost(stringResource(R.string.ask_again), actions.allowLocation)
-            }
-            LocationStep.DENIED_FOR_GOOD -> Cta(stringResource(R.string.open_app_settings), actions.openAppSettings)
-            LocationStep.NEEDS_ALWAYS -> {
-                Cta(stringResource(R.string.allow_always, state.alwaysLabel), actions.allowAlways)
-                Gap(Space.s)
-                Ghost(stringResource(R.string.continue_without), actions.follow)
-            }
-            LocationStep.ALWAYS_DENIED -> {
-                Cta(stringResource(R.string.open_app_settings), actions.openAppSettings)
-                Gap(Space.s)
-                Ghost(stringResource(R.string.continue_without), actions.follow)
-            }
-            LocationStep.ALLOWED -> Cta(stringResource(if (setup) R.string.next_step else R.string.done), actions.follow)
+}
+
+/** What is still to be done for "Current location". From Home, nothing once it is allowed. */
+@Composable
+private fun FollowButtons(state: AppState, step: LocationStep, setup: Boolean, actions: Actions) {
+    if (step == LocationStep.ALLOWED && !setup) return
+    Gap(Space.l)
+    when (step) {
+        LocationStep.NOT_ASKED -> Cta(stringResource(R.string.allow_location), actions.allowLocation)
+        LocationStep.DENIED -> {
+            Cta(stringResource(R.string.open_app_settings), actions.openAppSettings)
+            Gap(Space.s)
+            Ghost(stringResource(R.string.ask_again), actions.allowLocation)
         }
+        LocationStep.DENIED_FOR_GOOD -> Cta(stringResource(R.string.open_app_settings), actions.openAppSettings)
+        LocationStep.NEEDS_ALWAYS -> {
+            Cta(stringResource(R.string.allow_always, state.alwaysLabel), actions.allowAlways)
+            Gap(Space.s)
+            Ghost(stringResource(R.string.continue_without), actions.follow)
+        }
+        LocationStep.ALWAYS_DENIED -> {
+            Cta(stringResource(R.string.open_app_settings), actions.openAppSettings)
+            Gap(Space.s)
+            Ghost(stringResource(R.string.continue_without), actions.follow)
+        }
+        LocationStep.ALLOWED -> Cta(stringResource(R.string.next_step), actions.follow)
     }
 }
 
+/** The search field and what it found. [chosen] already has its own card above. */
 @Composable
-private fun CityPicker(form: LocationForm, onForm: (LocationForm) -> Unit, onRetry: () -> Unit) {
+private fun CityPicker(
+    form: LocationForm,
+    chosen: City?,
+    onForm: (LocationForm) -> Unit,
+    onRetry: () -> Unit,
+    onPick: (City) -> Unit,
+) {
     SearchField(form.query) { onForm(form.copy(query = it)) }
-    val focus = LocalFocusManager.current
-    fun pick(city: City) {
-        focus.clearFocus()
-        onForm(form.copy(picked = city))
-    }
     val search = form.search
-    // The saved or picked city stays on show while no list holds it.
-    val listed = (search as? SearchState.Found)?.places.orEmpty()
-    form.picked?.takeIf { picked -> listed.none { it.toCity() == picked } }?.let {
+    (search as? SearchState.Found)?.places.orEmpty().filter { it.toCity() != chosen }.forEach { hit: CityHit ->
         Gap(Space.s)
-        Option(it.name, null, true) { pick(it) }
-    }
-    listed.forEach { hit: CityHit ->
-        val city = hit.toCity()
-        Gap(Space.s)
-        Option(hit.name, hit.region.ifEmpty { null }, form.picked == city) { pick(city) }
+        Option(hit.name, hit.region.ifEmpty { null }, false) { onPick(hit.toCity()) }
     }
     val message = when (search) {
         SearchState.Searching -> R.string.searching
@@ -205,7 +217,7 @@ private fun SearchField(query: String, onQuery: (String) -> Unit) {
     BasicTextField(
         state = text,
         // No contentDescription: TalkBack would read it instead of what was typed.
-        modifier = Modifier.padding(top = Space.m).fillMaxWidth(),
+        modifier = Modifier.padding(top = Space.s).fillMaxWidth(),
         textStyle = Type.body,
         lineLimits = TextFieldLineLimits.SingleLine,
         cursorBrush = SolidColor(Palette.foreground),
@@ -213,43 +225,58 @@ private fun SearchField(query: String, onQuery: (String) -> Unit) {
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Search),
         onKeyboardAction = { focus.clearFocus() },
         decorator = { field ->
-            Box(
+            Row(
                 Modifier.clip(shape).background(Palette.surface)
                     .border(1.dp, if (focused) Palette.foreground else Palette.border, shape)
                     .heightIn(min = 56.dp).padding(Space.m),
-                contentAlignment = Alignment.CenterStart,
+                horizontalArrangement = Arrangement.spacedBy(Space.s + Space.xs),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (text.text.isEmpty()) Text(label, style = Type.body.copy(color = Palette.muted))
-                field()
+                Icon(R.drawable.ic_search, 18.dp, Palette.muted)
+                Box(Modifier.weight(1f)) {
+                    if (text.text.isEmpty()) Text(label, style = Type.body.copy(color = Palette.muted))
+                    field()
+                }
             }
         },
     )
 }
 
-/** Shown once after setup, and again from the "Glyph Matrix" row. */
+/** Shown once after setup, and again from the "Toy setup" row. [setup] is the first run, which ends with "Done". */
 @Composable
-fun TurnOnScreen(state: AppState, actions: Actions) = Page {
-    Title(stringResource(R.string.glyph_matrix))
+fun TurnOnScreen(state: AppState, setup: Boolean, actions: Actions) = Page(top = Space.m) {
+    TopBar(stringResource(R.string.toy_setup), actions.back.takeUnless { setup })
     Gap(Space.l)
-    // Android cannot tell whether the toy is added or picked for always-on, so the row stays open to tap.
-    Line(
-        stringResource(R.string.glyph_toys),
-        Modifier.clickable(role = Role.Button, onClick = actions.openToys),
-        first = true,
-        sub = stringResource(R.string.glyph_toys_sub),
-    ) {
-        Value(stringResource(R.string.open))
+    // Android cannot tell whether the toy is added or picked for always-on, so its button stays.
+    Step(stringResource(R.string.glyph_toys), null, stringResource(R.string.glyph_toys_sub)) {
+        Out(stringResource(R.string.open_glyph_toys), actions.openToys)
     }
-    val allowed = state.batteryUnrestricted
-    Line(
+    Gap(Space.l)
+    Divider()
+    Gap(Space.l)
+    val on = state.batteryUnrestricted
+    Step(
         stringResource(R.string.background_updates),
-        if (allowed) {
-            Modifier.semantics(mergeDescendants = true) {}
-        } else {
-            Modifier.clickable(role = Role.Button, onClick = actions.openBatterySettings)
-        },
+        stringResource(if (on) R.string.on else R.string.off),
+        stringResource(R.string.background_sub),
     ) {
-        Value(stringResource(if (allowed) R.string.allowed else R.string.allow), tappable = !allowed)
+        if (!on) Out(stringResource(R.string.open_battery_settings), actions.openBatterySettings)
     }
-    End { Cta(stringResource(R.string.done), actions.done) }
+    if (setup) End { Cta(stringResource(R.string.done), actions.done) }
+}
+
+/** One thing to set up: its name and state, what to do there, and the way there. */
+@Composable
+private fun Step(title: String, state: String?, text: String, button: @Composable () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().semantics(mergeDescendants = true) {},
+        horizontalArrangement = Arrangement.spacedBy(Space.m),
+    ) {
+        Text(title, Modifier.weight(1f), style = Type.body)
+        if (state != null) Text(state, style = Type.body.copy(color = Palette.muted))
+    }
+    Gap(Space.xs)
+    Text(text, style = Type.small)
+    Gap(Space.m)
+    button()
 }

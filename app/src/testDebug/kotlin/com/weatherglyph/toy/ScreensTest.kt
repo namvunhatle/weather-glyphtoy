@@ -3,12 +3,18 @@ package com.weatherglyph.toy
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -17,6 +23,7 @@ import com.weatherglyph.toy.core.Day
 import com.weatherglyph.toy.core.HOUR_MS
 import com.weatherglyph.toy.core.Hour
 import com.weatherglyph.toy.core.MINUTE_MS
+import com.weatherglyph.toy.core.Place
 import com.weatherglyph.toy.core.Problem
 import com.weatherglyph.toy.core.Reading
 import com.weatherglyph.toy.ui.Actions
@@ -24,10 +31,13 @@ import com.weatherglyph.toy.ui.AppState
 import com.weatherglyph.toy.ui.AppTheme
 import com.weatherglyph.toy.ui.HomeScreen
 import com.weatherglyph.toy.ui.LocalArt
+import com.weatherglyph.toy.ui.LocalPlaceNames
+import com.weatherglyph.toy.ui.PlaceNames
 import com.weatherglyph.toy.ui.LocationForm
 import com.weatherglyph.toy.ui.LocationScreen
 import com.weatherglyph.toy.ui.TurnOnScreen
 import com.weatherglyph.toy.ui.WelcomeScreen
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -60,11 +70,17 @@ class ScreensTest(private val width: Int, private val fontScale: Float, private 
         zone = ZoneOffset.UTC,
     )
 
+    private object Hanoi : PlaceNames {
+        override fun known(place: Place) = "Hanoi"
+        override suspend fun find(place: Place) = "Hanoi"
+    }
+
     private val base = AppState(now = now, motion = false)
     private val fresh = base.copy(
         reading = reading(12 * MINUTE_MS, Condition.RAIN, 24.0),
-        approximateAllowed = true, alwaysAllowed = true,
+        approximateAllowed = true, alwaysAllowed = true, readingPlace = Place.ofTenths(210, 1058),
     )
+    private val tokyo = City("Tokyo", 357, 1397)
     private val leftBehind = fresh.copy(
         reading = fresh.reading!!.copy(oldPlace = true), alwaysAllowed = false, problem = Problem.ONLY_WHILE_OPEN,
     )
@@ -82,26 +98,65 @@ class ScreensTest(private val width: Int, private val fontScale: Float, private 
             CompositionLocalProvider(
                 LocalDensity provides Density(density.density, fontScale),
                 LocalArt provides { art[it] },
+                LocalPlaceNames provides Hanoi,
             ) {
                 AppTheme { content() }
             }
         }
         if (tap != null) compose.onNodeWithContentDescription(tap).performClick()
+        assertNothingClipped()
         compose.onNode(isRoot()).captureRoboImage("${System.getProperty("screens.dir")}/$name-$suffix.png")
+    }
+
+    /** Every text is inside the screen's sides, fits its own box, and breaks only between words. */
+    private fun assertNothingClipped() {
+        val screen = compose.onNode(isRoot()).getUnclippedBoundsInRoot()
+        val texts = compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Text), useUnmergedTree = true)
+        repeat(texts.fetchSemanticsNodes().size) { i ->
+            val bounds = texts[i].getUnclippedBoundsInRoot()
+            val results = mutableListOf<TextLayoutResult>()
+            texts[i].performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(results) }
+            val layout = results.single()
+            val text = layout.layoutInput.text.text
+            assertTrue("$text is off the side", bounds.left >= screen.left && bounds.right <= screen.right)
+            assertTrue("$text is cut in height", texts[i].fetchSemanticsNode().size.height >= layout.size.height)
+            repeat(layout.lineCount) { line ->
+                val wide = layout.getLineRight(line) - layout.getLineLeft(line)
+                assertTrue("$text is too wide", wide <= layout.size.width + 1f)
+                if (line < layout.lineCount - 1) {
+                    val end = layout.getLineEnd(line)
+                    assertTrue("$text breaks inside a word", text[end - 1] in " -.\n" || text[end] in " \n")
+                }
+            }
+        }
     }
 
     private fun location(state: AppState, form: LocationForm = LocationForm()): @Composable () -> Unit =
         { LocationScreen(state, form, setup = true, {}, {}, Actions()) }
 
+    private fun fromHome(state: AppState, form: LocationForm = LocationForm()): @Composable () -> Unit =
+        { LocationScreen(state, form, setup = false, {}, {}, Actions()) }
+
     @Test fun welcome() = shot("1-welcome") { WelcomeScreen(base, Actions()) }
 
-    @Test fun turnOn() = shot("2-turn-on") { TurnOnScreen(base, Actions()) }
+    @Test fun turnOn() = shot("2-turn-on") { TurnOnScreen(base, setup = true, Actions()) }
+
+    @Test fun toySetup() = shot("2-toy-setup") { TurnOnScreen(base, setup = false, Actions()) }
+
+    @Test fun toySetupOn() =
+        shot("2-toy-setup-on") { TurnOnScreen(base.copy(batteryUnrestricted = true), setup = false, Actions()) }
 
     @Test fun home() = shot("3-home") { HomeScreen(fresh, Actions()) }
 
     @Test fun homePictureOff() = shot("3-home-picture-off") { HomeScreen(fresh.copy(picture = false), Actions()) }
 
     @Test fun homeNext() = shot("3-home-next", "Rain, 24 degrees") { HomeScreen(fresh, Actions()) }
+
+    @Test fun homeCity() = shot("3-home-city") { HomeScreen(fresh.copy(city = tokyo), Actions()) }
+
+    @Test fun stoppedOfflineNext() = shot("4-problem-offline-next", "Old reading, Cloudy, 22 degrees") {
+        HomeScreen(old.copy(connected = false, problem = Problem.OFFLINE), Actions())
+    }
 
     @Test fun homeNoReading() = shot("3-home-empty") { HomeScreen(base, Actions()) }
 
@@ -130,21 +185,23 @@ class ScreensTest(private val width: Int, private val fontScale: Float, private 
     @Test fun locationDeniedForGood() =
         shot("5-location-denied-for-good", location(base.copy(askedApproximate = true, deniedForGood = true)))
 
-    @Test fun locationCity() = shot(
-        "5-location-city",
-        location(
-            base,
-            LocationForm(
-                oneCity = true,
-                query = "Hanoi",
-                search = SearchState.Found(listOf(CityHit("Hanoi", "Vietnam", 21.0, 105.8))),
-                picked = City("Hanoi", 210, 1058),
-            ),
-        ),
-    )
+    @Test fun locationFromHome() = shot("5-location-from-home", fromHome(fresh))
 
-    @Test fun locationSearchFailed() =
-        shot("5-location-search-failed", location(base, LocationForm(oneCity = true, query = "Hanoi", search = SearchState.Failed)))
+    @Test fun locationCity() =
+        shot("5-location-city-chosen", fromHome(fresh.copy(city = tokyo), LocationForm(current = false)))
+
+    private val found = SearchState.Found(listOf(CityHit("Hanoi", "Vietnam", 21.0, 105.8)))
+
+    @Test fun locationSearch() =
+        shot("5-location-search", location(base, LocationForm(current = false, query = "Hanoi", search = found)))
+
+    @Test fun locationCityFirstRun() =
+        shot("5-location-city-first-run", location(base.copy(city = tokyo), LocationForm(current = false)))
+
+    @Test fun locationSearchFailed() = shot(
+        "5-location-search-failed",
+        location(base, LocationForm(current = false, query = "Hanoi", search = SearchState.Failed)),
+    )
 
     @Test fun testTools() = shot("6-test-tools") {
         TestToolsScreen(fresh, ToyStore(RuntimeEnvironment.getApplication()), {}, Actions())
@@ -152,7 +209,7 @@ class ScreensTest(private val width: Int, private val fontScale: Float, private 
 
     @Test fun controlsOnWelcome() = touchTargets { WelcomeScreen(base, Actions()) }
 
-    @Test fun controlsOnTurnItOn() = touchTargets { TurnOnScreen(base, Actions()) }
+    @Test fun controlsOnTurnItOn() = touchTargets { TurnOnScreen(base, setup = false, Actions()) }
 
     @Test fun controlsOnLocation() = touchTargets(location(base.copy(askedApproximate = true, rationale = true)))
 
@@ -166,10 +223,13 @@ class ScreensTest(private val width: Int, private val fontScale: Float, private 
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "{2}")
         fun sizes() = listOf(
+            arrayOf<Any>(320, 1f, "320"),
+            arrayOf<Any>(320, 2f, "320-font200"),
             arrayOf<Any>(360, 1f, "360"),
             arrayOf<Any>(412, 1f, "412"),
             arrayOf<Any>(360, 2f, "360-font200"),
             arrayOf<Any>(412, 2f, "412-font200"),
+            arrayOf<Any>(480, 1f, "480"),
         )
     }
 }

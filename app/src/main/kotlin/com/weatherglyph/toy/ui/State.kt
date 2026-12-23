@@ -2,6 +2,7 @@ package com.weatherglyph.toy.ui
 
 import com.weatherglyph.toy.City
 import com.weatherglyph.toy.DebugChoice
+import com.weatherglyph.toy.core.Place
 import com.weatherglyph.toy.core.Problem
 import com.weatherglyph.toy.core.Reading
 import com.weatherglyph.toy.core.TempUnit
@@ -10,6 +11,8 @@ import com.weatherglyph.toy.core.TempUnit
 data class AppState(
     val now: Long,
     val reading: Reading? = null,
+    /** Where [reading] was fetched for, to name it. */
+    val readingPlace: Place? = null,
     val problem: Problem? = null,
     val city: City? = null,
     val unit: TempUnit = TempUnit.CELSIUS,
@@ -44,6 +47,11 @@ class Actions(
     val fixAlways: () -> Unit = {},
     /** "Follow me" is settled; go on. */
     val follow: () -> Unit = {},
+    /** Saves current location without leaving the screen. */
+    val saveFollow: () -> Unit = {},
+    /** From the first run's Location screen, with a city chosen, to the next step. */
+    val next: () -> Unit = {},
+    val back: () -> Unit = {},
     val pickCity: (City) -> Unit = {},
     val openAppSettings: () -> Unit = {},
     val openLocationSettings: () -> Unit = {},
