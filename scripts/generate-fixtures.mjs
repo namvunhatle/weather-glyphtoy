@@ -6,7 +6,29 @@ const html = readFileSync(new URL('design/weather-glyph-ui-v1.html', root), 'utf
 const start = html.indexOf('const W=[');
 const end = html.indexOf('const S=new Map');
 if (start < 0 || end < start) throw new Error('frame() not found in the design');
-const frame = new Function(html.slice(start, end) + 'return frame;')();
+// The app's digits and degree ring have the look of 0xProto, on purpose unlike the design's. They are put in
+// here, so that the fixtures still check everything else against the design. Keep in step with Renderer.kt.
+const D5 = [
+  '01110100011001110101110011000101110',
+  '010110010010010010111',
+  '01110100010000100110010001000011111',
+  '01110100010000100110000011000101110',
+  '00100010000101010010111110001000010',
+  '11111100001111000001000011000101110',
+  '00010001000100011110100011000101110',
+  '11111100010001000010001000010000100',
+  '01110100011000101110100011000101110',
+  '01110100011000101111000100010001000',
+];
+const DEGREE = '010101010';
+const swap = (code, from, to) => {
+  if (!from.test(code)) throw new Error(`not found in the design: ${from}`);
+  return code.replace(from, to);
+};
+let code = html.slice(start, end);
+code = swap(code, /const D5=\{.*?\};/, `const D5=${JSON.stringify(D5)};`);
+code = swap(code, /(["'])111101111\1/g, `'${DEGREE}'`);
+const frame = new Function(code + 'return frame;')();
 
 const conditions = ['clear', 'night', 'partly', 'cloudy', 'rain', 'storm', 'snow', 'fog'];
 const times = [0, 0.1, 0.35, 0.7, 1.05, 1.6, 2.35, 3.9, 7.77];

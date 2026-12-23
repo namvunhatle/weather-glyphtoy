@@ -17,11 +17,19 @@ class TemperatureOnlyTest {
 
     /** Every dot the group should have: digits, minus and ring, whether or not the circle would cut them. */
     private fun dots(temp: Int): Int {
-        val wide = intArrayOf(52, 35, 47, 46, 41, 51, 52, 32, 54, 52)
-        val narrow = intArrayOf(44, 29, 34, 36, 36, 39, 40, 28, 42, 40)
         val text = temp.toString()
         val three = text.length > 2
-        return 8 + text.sumOf { if (it == '-') (if (three) 10 else 14) else (if (three) narrow else wide)[it - '0'] }
+        val glyphs = if (three) Glyphs.TALL else Glyphs.BIG
+        val minus = if (three) 10 else 14
+        return Glyphs.count(Glyphs.DEGREE) + text.sumOf { if (it == '-') minus else Glyphs.count(glyphs[it - '0']) }
+    }
+
+    /** The empty columns at the left of the first digit: BIG's 1 has one. The group is centred by its cells. */
+    private fun blank(temp: Int): Int {
+        val text = temp.toString()
+        if (text.startsWith('-')) return 0
+        val glyph = (if (text.length > 2) Glyphs.TALL else Glyphs.BIG)[text[0] - '0']
+        return glyph.minOf { row -> row.indexOf('#').takeIf { it >= 0 } ?: row.length }
     }
 
     @Test
@@ -33,7 +41,7 @@ class TemperatureOnlyTest {
             assertEquals("$temp", dots(temp), lit.size)
             assertTrue("$temp", lit.all { (x, y) -> Renderer.inCircle(x, y) })
             assertEquals("$temp rows", 7 to 17, lit.minOf { it.second } to lit.maxOf { it.second })
-            val left = lit.minOf { it.first }
+            val left = lit.minOf { it.first } - blank(temp)
             val right = size - 1 - lit.maxOf { it.first }
             assertTrue("$temp: $left and $right", abs(left - right) <= 1)
         }
@@ -50,7 +58,7 @@ class TemperatureOnlyTest {
             // The column between the last digit and the ring is empty, and the ring is at the top.
             assertTrue("$temp", lit.none { it.first == ring - 1 })
             val inRing = lit.filter { it.first >= ring }
-            assertEquals("$temp", 8, inRing.size)
+            assertEquals("$temp", 4, inRing.size)
             assertEquals("$temp", 7 to 9, inRing.minOf { it.second } to inRing.maxOf { it.second })
             assertTrue("$temp", inRing.all { (x, y) -> frame[y * size + x] == 0.7f })
         }
