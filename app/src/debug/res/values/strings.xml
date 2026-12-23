@@ -10,6 +10,6 @@
     <string name="temperature">Temperature: %1$d°</string>
     <string name="old_data">Old data (dimmed)</string>
     <string name="brightness_test">Brightness test</string>
-    <string name="brightness_test_note">The toy shows raw LED values instead of weather. First all steps, dimmest on the left (0, 512, 1023, 2047, 3071, 4095), then one numbered step per long press.</string>
+    <string name="brightness_test_note">The toy shows raw LED values instead of weather. All steps are shown, dimmest on the left (0, 512, 1023, 2047, 3071, 4095). On the Phone (3), a long press then shows one numbered step at a time.</string>
     <string name="max_brightness">Maximum brightness sent for weather</string>
 </resources>
