@@ -1,6 +1,6 @@
 # Development
 
-The first design is `design/weather-glyph-ui-v1.html`. The toy still follows it; the app has since been cut down to one screen.
+The first design is `design/weather-glyph-ui-v1.html`. The toy still follows it, except that its digits have the look of 0xProto and it can show the temperature alone, large ("Weather picture: Off"): both differ from the design on purpose. The app has since been cut down to one screen.
 
 ## Build
 
@@ -57,4 +57,4 @@ The SDK belongs to Nothing and is not part of this repository. Its [licence](htt
 
 ## Font
 
-The app bundles [0xProto](https://github.com/0xType/0xProto) 2.502, Regular and Bold, unmodified from the official release, under the SIL Open Font License 1.1 (`app/src/main/assets/licenses/0xProto-OFL.txt`). The digits on the matrix are not a font: they are drawn in `Renderer.kt`.
+The app bundles [0xProto](https://github.com/0xType/0xProto) 2.502, Regular and Bold, unmodified from the official release, under the SIL Open Font License 1.1 (`app/src/main/assets/licenses/0xProto-OFL.txt`). The digits on the matrix are not a font: they are dots in `Renderer.kt`, drawn to look like it.
