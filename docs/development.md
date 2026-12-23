@@ -37,7 +37,9 @@ To turn the toy on, in Settings:
 4. Turn it on
 5. Choose Weather
 
-The drawing is `core/…/SmallRenderer.kt`; `core/src/test/resources/frames13.txt` holds the approved frames it is checked against. The weather pictures in `local-art/` are not used on this matrix. `./gradlew test` draws every 13×13 frame to `build/toy-4a-pro.png`.
+The back of the phone in the app is our own simplified drawing, with its layout based on the pictures in Nothing's [Glyph Matrix Developer Kit](https://github.com/Nothing-Developer-Programme/GlyphMatrix-Developer-Kit).
+
+The drawing on the matrix is `core/…/SmallRenderer.kt`; `core/src/test/resources/frames13.txt` holds the approved frames it is checked against. The weather pictures in `local-art/` are not used on this matrix. `./gradlew test` draws every 13×13 frame to `build/toy-4a-pro.png`.
 
 ## City list
 

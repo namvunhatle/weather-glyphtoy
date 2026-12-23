@@ -70,8 +70,10 @@ private const val MATRIX_R = 0.148f
 private const val BEZEL_R = 0.152f
 
 /**
- * The top of the back of the phone in simple shapes of our own, full width and fading out at the bottom.
- * It is decoration, so TalkBack hears only the [matrix], which is put where the phone has it.
+ * The top of the back of the phone, full width and fading out at the bottom. The Phone (3) is in simple shapes
+ * of our own. The Phone (4a) Pro is our own simplified drawing, with its layout based on the pictures in
+ * Nothing's Glyph Matrix Developer Kit. It is decoration, so TalkBack hears only the [matrix], which is put
+ * where the phone has it.
  */
 @Composable
 internal fun PhoneBack(device: Device, modifier: Modifier = Modifier, matrix: @Composable (Modifier) -> Unit) {
