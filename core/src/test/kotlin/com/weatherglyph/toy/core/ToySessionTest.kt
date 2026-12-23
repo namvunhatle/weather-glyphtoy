@@ -12,12 +12,14 @@ class ToySessionTest {
         val drawn = mutableListOf<IntArray>()
         var accepts = true
         var closed = 0
+        var fails = false
         override fun open(callback: DetachableCallback) {
             callbacks += callback
         }
         override fun register() = accepts
-        override fun draw(frame: IntArray) {
-            drawn += frame
+        override fun draw(frame: IntArray): Boolean {
+            if (!fails) drawn += frame
+            return !fails
         }
         override fun close() {
             closed++
@@ -27,14 +29,15 @@ class ToySessionTest {
 
     private val link = FakeLink()
     private val scheduler = ToyControllerTest.FakeScheduler()
-    private val data = sampleWeather(Condition.RAIN, 24, false)
+    private var data: Weather? = sampleWeather(Condition.RAIN, 24, false)
+    private var animations = true
     private val log = mutableListOf<String>()
     private var watchers = 0
     private var refreshes = 0
     private var change: () -> Unit = {}
     private val session = ToySession(
         link = link,
-        newController = { draw -> ToyController(scheduler, { data }, { true }, draw) },
+        newController = { draw -> ToyController(scheduler, { data }, { animations }, draw) },
         watchData = { onChange ->
             watchers++
             change = onChange
@@ -166,5 +169,127 @@ class ToySessionTest {
         assertEquals(count, link.drawn.size)
         link.connect()
         assertTrue(link.drawn.size > count)
+    }
+
+    /** A session with its still frame on the matrix and nothing left to animate. */
+    private fun connectStill() {
+        animations = false
+        session.bind()
+        link.connect()
+        assertEquals(1, link.drawn.size)
+    }
+
+    @Test
+    fun aMinuteTickOrSaveThatChangesNothingSendsNothing() {
+        connectStill()
+        change()
+        change()
+        assertEquals(1, link.drawn.size)
+
+        data = sampleWeather(Condition.RAIN, 25, false)
+        change()
+        change()
+        assertEquals(2, link.drawn.size)
+        assertArrayEquals(still(), link.drawn.last())
+
+        // Back to what was on the matrix before the last frame: that is a change too.
+        data = sampleWeather(Condition.RAIN, 24, false)
+        change()
+        assertEquals(3, link.drawn.size)
+    }
+
+    @Test
+    fun theFrameHeldAfterAnAnimationIsNotSentAgainByATick() {
+        session.bind()
+        link.connect()
+        scheduler.advance(ToyController.ANIMATION_MS * 2)
+        assertTrue(scheduler.queue.isEmpty())
+        val count = link.drawn.size
+        change()
+        assertEquals(count, link.drawn.size)
+    }
+
+    @Test
+    fun alwaysOnTicksSendTheSameFrameEveryTime() {
+        connectStill()
+        session.onEvent("aod")
+        session.onEvent("aod")
+        assertEquals(3, link.drawn.size)
+        assertArrayEquals(link.drawn[0], link.drawn[2])
+    }
+
+    @Test
+    fun aButtonEventSendsEvenAnIdenticalFrame() {
+        // With no reading, two views can show the same dashes.
+        data = null
+        connectStill()
+        session.onEvent("change")
+        session.onEvent("change")
+        session.onEvent("change")
+        assertEquals(4, link.drawn.size)
+        assertArrayEquals(link.drawn[0], link.drawn[3])
+    }
+
+    @Test
+    fun reconnectingSendsTheFrameAgain() {
+        connectStill()
+        link.callbacks.single().onDisconnected()
+        link.connect()
+        assertEquals(2, link.drawn.size)
+        assertArrayEquals(link.drawn[0], link.drawn[1])
+        // Also when the system connects again without having said that it was gone.
+        link.connect()
+        assertEquals(3, link.drawn.size)
+    }
+
+    @Test
+    fun aNewSelectionSendsTheFrameAgain() {
+        connectStill()
+        session.unbind()
+        session.bind()
+        link.connect()
+        assertEquals(3, link.drawn.size)
+        assertArrayEquals(blank, link.drawn[1])
+        assertArrayEquals(link.drawn[0], link.drawn[2])
+    }
+
+    @Test
+    fun aFailedDrawIsNotCountedAsSent() {
+        link.fails = true
+        animations = false
+        session.bind()
+        link.connect()
+        assertTrue(link.drawn.isEmpty())
+
+        link.fails = false
+        change()
+        assertArrayEquals(still(), link.drawn.single())
+    }
+
+    @Test
+    fun afterAFailedDrawTheFrameSentBeforeItGoesOutAgain() {
+        connectStill()
+        val before = data
+        data = sampleWeather(Condition.RAIN, 25, false)
+        link.fails = true
+        change()
+        link.fails = false
+        // The matrix may show anything now, so the old frame is not taken to be there.
+        data = before
+        change()
+        assertEquals(2, link.drawn.size)
+    }
+
+    @Test
+    fun releaseBlanksTheMatrixEvenWhenItAlreadyShouldBeBlank() {
+        connectStill()
+        session.unbind()
+        session.bind()
+        link.fails = true
+        link.connect()
+        link.fails = false
+        session.unbind()
+        assertArrayEquals(blank, link.drawn.last())
+        assertEquals(3, link.drawn.size)
     }
 }

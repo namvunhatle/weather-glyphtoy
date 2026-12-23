@@ -6,7 +6,9 @@ interface GlyphLink {
 
     /** False if the system refused this app. */
     fun register(): Boolean
-    fun draw(frame: IntArray)
+
+    /** False if the frame did not reach the matrix. */
+    fun draw(frame: IntArray): Boolean
     fun close()
 }
 
@@ -54,6 +56,13 @@ class ToySession(
     private var unwatch: (() -> Unit)? = null
     private var connected = false
 
+    // The last frame that reached the matrix, or null when the last attempt failed.
+    private var sent: IntArray? = null
+
+    // Set while the saved data is being redrawn. Only then is a frame like the last one left out: on a start,
+    // an always-on tick, a button event and release the system may have cleared the matrix in between.
+    private var skipSame = false
+
     /** A new binding: Android reports each distinct Intent once. */
     fun bind() {
         bindings++
@@ -84,7 +93,7 @@ class ToySession(
     private fun setUp() {
         val toy = newController(::draw)
         controller = toy
-        unwatch = watchData(toy::dataChanged)
+        unwatch = watchData { redraw(toy) }
         val callback = DetachableCallback(object : LinkCallback {
             override fun onConnected() {
                 if (!link.register()) {
@@ -104,8 +113,19 @@ class ToySession(
         link.open(callback)
     }
 
+    /** After a minute tick or a change to the saved data, which often changes nothing that can be seen. */
+    private fun redraw(toy: ToyController) {
+        skipSame = true
+        try {
+            toy.dataChanged()
+        } finally {
+            skipSame = false
+        }
+    }
+
     private fun draw(frame: IntArray) {
-        if (connected) link.draw(frame)
+        if (!connected || skipSame && frame.contentEquals(sent)) return
+        sent = if (link.draw(frame)) frame.copyOf() else null
     }
 
     private fun release() {

@@ -19,9 +19,9 @@ class SdkGlyphLink(context: Context, private val device: Device) : GlyphLink {
 
     override fun register() = manager.register(device.sdkName)
 
-    override fun draw(frame: IntArray) {
-        runCatching { manager.setMatrixFrame(frame) }.onFailure { Log.w(TAG, "Could not draw", it) }
-    }
+    // The SDK itself only logs a failed call to Nothing's service, so that cannot be seen here.
+    override fun draw(frame: IntArray) =
+        runCatching { manager.setMatrixFrame(frame) }.onFailure { Log.w(TAG, "Could not draw", it) }.isSuccess
 
     // No turnOff(): it runs on another SDK thread and could race unInit(). The session blanks first.
     override fun close() {

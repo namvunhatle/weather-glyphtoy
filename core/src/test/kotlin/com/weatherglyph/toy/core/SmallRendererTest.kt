@@ -167,9 +167,7 @@ class SmallRendererTest {
                 opened = callback
             }
             override fun register() = true
-            override fun draw(frame: IntArray) {
-                drawn += frame
-            }
+            override fun draw(frame: IntArray) = drawn.add(frame)
             override fun close() {
                 closed++
             }
