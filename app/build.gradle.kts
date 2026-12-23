@@ -1,3 +1,5 @@
+import groovy.json.JsonSlurper
+import java.util.Locale
 import javax.inject.Inject
 
 plugins {
@@ -75,6 +77,66 @@ val bundleArt = tasks.register<BundleArt>("bundleArt") {
     pictures.from(rootProject.fileTree("local-art") { include("*.gwf") })
 }
 androidComponents.onVariants { it.sources.assets?.addGeneratedSourceDirectory(bundleArt, BundleArt::assets) }
+
+// The app icon is a weather picture in dots: for a personal build the last frame of Nothing's picture from
+// local-art/, otherwise our own drawing in icon-own.json.
+abstract class LauncherIcon : DefaultTask() {
+    @get:InputFile
+    abstract val own: RegularFileProperty
+
+    @get:InputFiles
+    abstract val picture: ConfigurableFileCollection
+
+    @get:OutputDirectory
+    abstract val res: DirectoryProperty
+
+    @TaskAction
+    fun draw() {
+        val dots = picture.files.firstOrNull()?.let { lastFrame(it.readBytes()) }?.takeIf { it.isNotEmpty() }
+            ?: (JsonSlurper().parse(own.get().asFile) as List<*>).flatMapIndexed { y, row ->
+                row.toString().mapIndexedNotNull { x, c -> (x to y).takeIf { c == '#' } }
+            }
+        val left = dots.minOf { it.first }
+        val right = dots.maxOf { it.first }
+        val top = dots.minOf { it.second }
+        val bottom = dots.maxOf { it.second }
+        // Of the 108 of an adaptive icon 72 are seen; the longer side of the picture takes 62% of that.
+        val cell = 0.62 * 72 / maxOf(right - left + 1, bottom - top + 1)
+        val r = 0.42 * cell
+        fun n(value: Double) = String.format(Locale.ROOT, "%.3f", value)
+        val circles = dots.joinToString("") { (x, y) ->
+            val cx = 54 + (x - (left + right) / 2.0) * cell
+            val cy = 54 + (y - (top + bottom) / 2.0) * cell
+            "M${n(cx - r)},${n(cy)}a${n(r)},${n(r)} 0 1,0 ${n(2 * r)},0a${n(r)},${n(r)} 0 1,0 ${n(-2 * r)},0z"
+        }
+        res.get().file("drawable/ic_launcher_foreground.xml").asFile.apply { parentFile.mkdirs() }.writeText(
+            """
+            <vector xmlns:android="http://schemas.android.com/apk/res/android"
+                android:width="108dp" android:height="108dp"
+                android:viewportWidth="108" android:viewportHeight="108">
+                <path android:fillColor="#FFFFFF" android:pathData="$circles" />
+            </vector>
+            """.trimIndent(),
+        )
+    }
+
+    /** The lit dots of the last frame of a .gwf picture, or null for a file that is not a whole one. */
+    private fun lastFrame(bytes: ByteArray): List<Pair<Int, Int>>? {
+        if (bytes.size < 10 || String(bytes, 0, 4) != "GWF2") return null
+        fun u8(i: Int) = bytes[i].toInt() and 0xFF
+        val width = u8(4)
+        val size = width * u8(5)
+        val count = u8(6) * 256 + u8(7)
+        if (size == 0 || count == 0 || bytes.size.toLong() != 10 + size.toLong() * count) return null
+        return (0 until size).filter { u8(bytes.size - size + it) > 0 }.map { it % width to it / width }
+    }
+}
+
+val launcherIcon = tasks.register<LauncherIcon>("launcherIcon") {
+    own.set(layout.projectDirectory.file("icon-own.json"))
+    picture.from(rootProject.fileTree("local-art") { include("partlycloudy.gwf") })
+}
+androidComponents.onVariants { it.sources.res?.addGeneratedSourceDirectory(launcherIcon, LauncherIcon::res) }
 
 dependencies {
     implementation(project(":core"))
