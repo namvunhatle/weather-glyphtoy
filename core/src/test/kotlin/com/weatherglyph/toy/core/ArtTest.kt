@@ -38,6 +38,17 @@ class ArtTest {
     }
 
     @Test
+    fun centresANarrowPictureSideways() {
+        // Only columns 0..8 of the last frame are lit, with their middle at 4, whatever the earlier frames do.
+        val narrow = IntArray(144) { if (it % 12 <= 8) 255 else 0 }
+        val art = Art.parse(gwf(12, 12, 96, IntArray(144) { 255 }, narrow))!!
+        assertEquals(8, art.left)
+        val frame = Renderer.frame(sampleWeather(Condition.RAIN, 24, false), art = art)
+        val columns = (0 until 15 * 25).filter { frame[it] > 0 }.map { it % 25 }
+        assertEquals(8 to 16, columns.min() to columns.max())
+    }
+
+    @Test
     fun damagedFilesAreRefused() {
         val good = gwf(12, 12, 96, rows(5), rows(6))
         assertNotNull(Art.parse(good))

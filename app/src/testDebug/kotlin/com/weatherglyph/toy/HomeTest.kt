@@ -211,19 +211,21 @@ class HomeTest {
     }
 
     /**
-     * Every part of "Show" is whole, inside the screen and apart from the others, its text on one line. With
+     * Every part of "Show" is whole, inside the page's margins and apart from the others, its text on one line. With
      * [inALine] the title and the three parts stand beside each other.
      */
     private fun showFits(fontScale: Float, inALine: Boolean) {
         show(state, fontScale = fontScale)
         val screen = compose.onNode(isRoot()).getUnclippedBoundsInRoot()
+        // The page's side padding.
+        val margin = 24.dp
         val parts = listOf("Both", "Weather", "Temp").map {
             val result = layout(it)
             assertEquals(it, 1, result.lineCount)
             assertTrue(it, result.getLineRight(0) - result.getLineLeft(0) <= result.size.width + 1f)
             val text = compose.onNodeWithText(it, useUnmergedTree = true)
             val bounds = text.getUnclippedBoundsInRoot()
-            assertTrue(it, bounds.left >= screen.left && bounds.right <= screen.right)
+            assertTrue("$it: $bounds", bounds.left >= screen.left + margin && bounds.right <= screen.right - margin)
             assertTrue(it, text.fetchSemanticsNode().size.width >= result.getLineRight(0) - result.getLineLeft(0) - 1f)
             assertTrue(it, text.fetchSemanticsNode().size.height >= result.size.height)
             bounds
