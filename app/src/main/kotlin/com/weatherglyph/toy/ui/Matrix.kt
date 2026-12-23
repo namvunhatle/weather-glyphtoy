@@ -16,7 +16,9 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -24,6 +26,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.lifecycle.compose.LifecycleStartEffect
 import com.weatherglyph.toy.core.Art
 import com.weatherglyph.toy.core.Condition
+import com.weatherglyph.toy.core.Device
 import com.weatherglyph.toy.core.Renderer
 import com.weatherglyph.toy.core.Scheduler
 import com.weatherglyph.toy.core.ToyController
@@ -42,7 +45,13 @@ val LocalArt = staticCompositionLocalOf<(Condition) -> Art?> { { null } }
  * screen opens or comes back, then the same still frame.
  */
 @Composable
-internal fun toyFrame(weather: Weather?, view: View, motion: Boolean, picture: Boolean = true): IntArray {
+internal fun toyFrame(
+    weather: Weather?,
+    view: View,
+    motion: Boolean,
+    picture: Boolean = true,
+    device: Device = Device.PHONE_3,
+): IntArray {
     val art = LocalArt.current
     val scope = rememberCoroutineScope()
     val latest by rememberUpdatedState(weather)
@@ -50,7 +59,7 @@ internal fun toyFrame(weather: Weather?, view: View, motion: Boolean, picture: B
     val pictured by rememberUpdatedState(picture)
     // The lifecycle effect outlives a change of view.
     val wanted by rememberUpdatedState(view)
-    var frame by remember { mutableStateOf(IntArray(Renderer.SIZE * Renderer.SIZE)) }
+    var frame by remember { mutableStateOf(IntArray(device.pixels)) }
     val toy = remember {
         val scheduler = object : Scheduler {
             // Counts the waits, so that it runs on the same clock as they do.
@@ -68,7 +77,9 @@ internal fun toyFrame(weather: Weather?, view: View, motion: Boolean, picture: B
                 job?.cancel()
             }
         }
-        ToyController(scheduler, { latest }, { moves }, { frame = it }, art = art, picture = { pictured })
+        ToyController(
+            scheduler, { latest }, { moves }, { frame = it }, art = art, picture = { pictured }, device = device,
+        )
     }
     // Like a long press on the toy.
     fun show() {
@@ -84,7 +95,10 @@ internal fun toyFrame(weather: Weather?, view: View, motion: Boolean, picture: B
     return frame
 }
 
-/** The matrix as paint() in the design draws it. With [onClick] it is a button, named by [clickLabel]. */
+/**
+ * The matrix as paint() in the design draws it, or with square lights as on the Phone (4a) Pro. With
+ * [onClick] it is a button, named by [clickLabel].
+ */
 @Composable
 internal fun Matrix(
     weather: Weather?,
@@ -95,8 +109,9 @@ internal fun Matrix(
     clickLabel: String? = null,
     onClick: (() -> Unit)? = null,
     picture: Boolean = true,
+    device: Device = Device.PHONE_3,
 ) {
-    val frame = toyFrame(weather, view, motion, picture)
+    val frame = toyFrame(weather, view, motion, picture, device)
     val click = if (onClick == null) {
         Modifier
     } else {
@@ -108,6 +123,10 @@ internal fun Matrix(
             role = if (onClick == null) Role.Image else Role.Button
         },
     ) {
+        if (device == Device.PHONE_4A_PRO) {
+            squares(frame)
+            return@Canvas
+        }
         val pad = size.width * 0.05f
         val unit = (size.width - 2 * pad) / Renderer.SIZE
         drawCircle(Color.Black)
@@ -121,5 +140,22 @@ internal fun Matrix(
                 center = Offset(pad + (x + 0.5f) * unit, pad + (y + 0.5f) * unit),
             )
         }
+    }
+}
+
+private fun DrawScope.squares(frame: IntArray) {
+    val device = Device.PHONE_4A_PRO
+    // A cell of 1 in a disc 15.1 across.
+    val cell = size.width / 15.1f
+    val edge = (size.width - device.size * cell) / 2
+    drawCircle(Color.Black)
+    for (y in 0 until device.size) for (x in 0 until device.size) {
+        if (!device.inCircle(x, y)) continue
+        val level = (28 + frame[y * device.size + x].toFloat() / Renderer.MAX_LED * 227).roundToInt()
+        drawRect(
+            Color(level, level, level),
+            topLeft = Offset(edge + (x + 0.07f) * cell, edge + (y + 0.07f) * cell),
+            size = Size(cell * 0.86f, cell * 0.86f),
+        )
     }
 }

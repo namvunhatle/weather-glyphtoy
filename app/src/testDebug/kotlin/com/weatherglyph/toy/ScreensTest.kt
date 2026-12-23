@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.weatherglyph.toy.core.Condition
 import com.weatherglyph.toy.core.Day
+import com.weatherglyph.toy.core.Device
 import com.weatherglyph.toy.core.HOUR_MS
 import com.weatherglyph.toy.core.Hour
 import com.weatherglyph.toy.core.MINUTE_MS
@@ -206,6 +207,33 @@ class ScreensTest(private val width: Int, private val fontScale: Float, private 
     @Test fun testTools() = shot("6-test-tools") {
         TestToolsScreen(fresh, ToyStore(RuntimeEnvironment.getApplication()), {}, Actions())
     }
+
+    // The Phone (4a) Pro: its own phone back and matrix, and its own way to the always-on toy.
+    private val pro = base.copy(device = Device.PHONE_4A_PRO)
+    private val proFresh = fresh.copy(device = Device.PHONE_4A_PRO)
+
+    @Test fun proWelcome() = shot("4a-pro-1-welcome") { WelcomeScreen(pro, Actions()) }
+
+    @Test fun proTurnOn() = shot("4a-pro-2-turn-on") { TurnOnScreen(pro, setup = true, Actions()) }
+
+    @Test fun proToySetup() = shot("4a-pro-2-toy-setup") { TurnOnScreen(pro, setup = false, Actions()) }
+
+    @Test fun proToySetupOn() = shot("4a-pro-2-toy-setup-on") {
+        TurnOnScreen(pro.copy(batteryUnrestricted = true), setup = false, Actions())
+    }
+
+    @Test fun proHome() = shot("4a-pro-3-home") { HomeScreen(proFresh, Actions()) }
+
+    @Test fun proHomePictureOff() =
+        shot("4a-pro-3-home-picture-off") { HomeScreen(proFresh.copy(picture = false), Actions()) }
+
+    @Test fun proHomeEmpty() = shot("4a-pro-3-home-empty") { HomeScreen(pro, Actions()) }
+
+    @Test fun proHomeProblem() = shot("4a-pro-4-problem-offline") {
+        HomeScreen(old.copy(device = Device.PHONE_4A_PRO, connected = false, problem = Problem.OFFLINE), Actions())
+    }
+
+    @Test fun controlsOnProToySetup() = touchTargets { TurnOnScreen(pro, setup = false, Actions()) }
 
     @Test fun controlsOnWelcome() = touchTargets { WelcomeScreen(base, Actions()) }
 

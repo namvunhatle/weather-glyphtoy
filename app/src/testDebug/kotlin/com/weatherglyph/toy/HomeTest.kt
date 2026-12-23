@@ -11,6 +11,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsOff
@@ -37,6 +38,7 @@ import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.weatherglyph.toy.core.Art
 import com.weatherglyph.toy.core.Condition
+import com.weatherglyph.toy.core.Device
 import com.weatherglyph.toy.core.HOUR_MS
 import com.weatherglyph.toy.core.Place
 import com.weatherglyph.toy.core.Problem
@@ -386,6 +388,27 @@ class HomeTest {
         compose.runOnUiThread { owner.lifecycle.currentState = Lifecycle.State.RESUMED }
         compose.waitForIdle()
         assertArrayEquals(Renderer.ledFrame(weather, View.HILO), frame)
+    }
+
+    @Test
+    fun `on the (4a) Pro the matrix is the still 13x13 view, at once`() {
+        var frame = IntArray(0)
+        compose.mainClock.autoAdvance = false
+        compose.setContent {
+            CompositionLocalProvider(LocalArt provides { art }) {
+                frame = toyFrame(weather, View.NOW, true, device = Device.PHONE_4A_PRO)
+            }
+        }
+        compose.mainClock.advanceTimeByFrame()
+        assertArrayEquals(Renderer.ledFrame(weather, device = Device.PHONE_4A_PRO), frame)
+    }
+
+    @Test
+    fun `on the (4a) Pro an old reading says so and the matrix is no button`() {
+        show(old.copy(device = Device.PHONE_4A_PRO))
+        compose.onNodeWithContentDescription("Old reading, Rain, 20 degrees").assertHasNoClickAction()
+        compose.onNodeWithTag("dot-on-0").assertDoesNotExist()
+        says("No updates for 3 h. Background updates are off.")
     }
 
     @Test

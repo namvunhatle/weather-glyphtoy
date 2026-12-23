@@ -33,14 +33,16 @@ class WeatherToyService : Service() {
     private val store by lazy { ToyStore(this) }
     private val live by lazy { LiveWeather.get(this) }
     private val art by lazy { ArtStore(assets) }
+    private val device by lazy { thisDevice() }
 
     private val session by lazy {
         ToySession(
-            link = SdkGlyphLink(this),
+            link = SdkGlyphLink(this, device),
             newController = { draw -> newController(draw) },
             watchData = ::watchData,
             log = { Log.w(TAG, it) },
             refresh = { if (store.load().live) live.refreshIfDue() },
+            device = device,
         )
     }
 
@@ -113,6 +115,7 @@ class WeatherToyService : Service() {
         brightnessTest = { store.load().brightnessTest },
         art = { art[it] },
         picture = { store.load().picture },
+        device = device,
     )
 
     // To see on a phone how selection and always-on reach the toy.

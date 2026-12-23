@@ -54,6 +54,7 @@ class MainActivity : ComponentActivity() {
     private val live by lazy { LiveWeather.get(this) }
     private val search by lazy { CitySearch { live.connected } }
     private val art by lazy { ArtStore(assets) }
+    private val device by lazy { thisDevice() }
     private val names by lazy { CityNames { assets.open("cities.tsv") } }
     private var state by mutableStateOf(AppState(now = 0))
     private var stack by mutableStateOf(listOf(Screen.WELCOME))
@@ -255,6 +256,7 @@ class MainActivity : ComponentActivity() {
             openBatterySettings = {
                 fix { open(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS), R.string.no_settings) }
             },
+            openSettings = { open(Intent(Settings.ACTION_SETTINGS), R.string.no_settings) },
             openToys = {
                 val manager = ComponentName(
                     "com.nothing.thirdparty", "com.nothing.thirdparty.matrix.toys.manager.ToysManagerActivity",
@@ -351,6 +353,7 @@ class MainActivity : ComponentActivity() {
         val (reading, readingPlace) = live.store.shown
         state = AppState(
             now = System.currentTimeMillis(),
+            device = device,
             reading = reading,
             readingPlace = readingPlace,
             problem = live.store.attempts.problem,

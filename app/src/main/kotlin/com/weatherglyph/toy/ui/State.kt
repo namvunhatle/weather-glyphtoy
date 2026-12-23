@@ -2,6 +2,7 @@ package com.weatherglyph.toy.ui
 
 import com.weatherglyph.toy.City
 import com.weatherglyph.toy.DebugChoice
+import com.weatherglyph.toy.core.Device
 import com.weatherglyph.toy.core.Place
 import com.weatherglyph.toy.core.Problem
 import com.weatherglyph.toy.core.Reading
@@ -33,6 +34,8 @@ data class AppState(
     val updating: Boolean = false,
     /** False when the system has animations turned off. */
     val motion: Boolean = true,
+    /** The phone the app runs on, which decides what is drawn of it. */
+    val device: Device = Device.PHONE_3,
 )
 
 /** What the screens can ask for. The defaults do nothing, for rendering them in tests. */
@@ -57,6 +60,8 @@ class Actions(
     val openLocationSettings: () -> Unit = {},
     val openBatterySettings: () -> Unit = {},
     val openToys: () -> Unit = {},
+    /** Android's settings, where the Phone (4a) Pro has its always-on toy. */
+    val openSettings: () -> Unit = {},
     val done: () -> Unit = {},
     val openTurnOn: () -> Unit = {},
     val openLocation: () -> Unit = {},

@@ -3,21 +3,21 @@ package com.weatherglyph.toy
 import android.content.ComponentName
 import android.content.Context
 import android.util.Log
-import com.nothing.ketchum.Glyph
 import com.nothing.ketchum.GlyphMatrixManager
 import com.weatherglyph.toy.core.DetachableCallback
+import com.weatherglyph.toy.core.Device
 import com.weatherglyph.toy.core.GlyphLink
 
 private const val TAG = "WeatherToy"
 
-class SdkGlyphLink(context: Context) : GlyphLink {
+class SdkGlyphLink(context: Context, private val device: Device) : GlyphLink {
     private val manager = GlyphMatrixManager.getInstance(context.applicationContext)
 
     override fun open(callback: DetachableCallback) {
         manager.init(SdkCallback(callback))
     }
 
-    override fun register() = manager.register(Glyph.DEVICE_23112)
+    override fun register() = manager.register(device.sdkName)
 
     override fun draw(frame: IntArray) {
         runCatching { manager.setMatrixFrame(frame) }.onFailure { Log.w(TAG, "Could not draw", it) }

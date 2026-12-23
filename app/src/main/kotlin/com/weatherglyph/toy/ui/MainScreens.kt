@@ -59,6 +59,7 @@ import com.weatherglyph.toy.HomeKind
 import com.weatherglyph.toy.R
 import com.weatherglyph.toy.ageOf
 import com.weatherglyph.toy.cause
+import com.weatherglyph.toy.core.Device
 import com.weatherglyph.toy.core.TempUnit
 import com.weatherglyph.toy.core.View
 import com.weatherglyph.toy.core.Weather
@@ -85,23 +86,26 @@ fun HomeScreen(state: AppState, actions: Actions) = Page(top = 0.dp) {
         leftBehind(state.reading, state.city == null, state.alwaysAllowed) -> Cause.ALWAYS_MISSING
         else -> null
     }
-    // Tapping the matrix is the long press on the toy.
+    // Tapping the matrix is the long press on the toy. The Phone (4a) Pro has neither: only the now view.
+    val views = state.device == Device.PHONE_3
     var view by rememberSaveable { mutableStateOf(View.NOW) }
     val next = View.entries[(view.ordinal + 1) % View.entries.size]
+    val showNext: (() -> Unit)? = if (views) ({ view = next }) else null
 
-    PhoneBack(Modifier.fullBleed()) { place ->
+    PhoneBack(state.device, Modifier.fullBleed()) { place ->
         Matrix(
             weather,
             description(weather, view, state.picture),
             state.motion,
             place,
             view,
-            clickLabel = stringResource(R.string.show_view, stringResource(name(next))),
-            onClick = { view = next },
+            clickLabel = if (views) stringResource(R.string.show_view, stringResource(name(next))) else null,
+            onClick = showNext,
             picture = state.picture,
+            device = state.device,
         )
     }
-    ViewDots(view)
+    if (views) ViewDots(view) else Gap(Space.m)
     val line = Modifier.fillMaxWidth()
     Column(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
         if (view != View.NOW) Text(stringResource(name(view)), line, style = Type.small, textAlign = TextAlign.Center)

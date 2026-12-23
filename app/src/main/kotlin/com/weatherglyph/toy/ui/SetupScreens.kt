@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
@@ -41,6 +42,7 @@ import com.weatherglyph.toy.LocationStep
 import com.weatherglyph.toy.R
 import com.weatherglyph.toy.SearchState
 import com.weatherglyph.toy.core.Condition
+import com.weatherglyph.toy.core.Device
 import com.weatherglyph.toy.core.Weather
 import com.weatherglyph.toy.locationStep
 
@@ -49,8 +51,11 @@ private val Sample = Weather(Condition.PARTLY, 27, emptyList(), null, null)
 
 @Composable
 fun WelcomeScreen(state: AppState, actions: Actions) = Page(top = 0.dp) {
-    PhoneBack(Modifier.fullBleed()) { place ->
-        Matrix(Sample, stringResource(R.string.matrix_now, stringResource(R.string.partly), Sample.temp), state.motion, place)
+    PhoneBack(state.device, Modifier.fullBleed()) { place ->
+        Matrix(
+            Sample, stringResource(R.string.matrix_now, stringResource(R.string.partly), Sample.temp), state.motion,
+            place, device = state.device,
+        )
     }
     End {
         Title(stringResource(R.string.welcome_title))
@@ -247,13 +252,33 @@ private fun SearchField(query: String, onQuery: (String) -> Unit) {
 fun TurnOnScreen(state: AppState, setup: Boolean, actions: Actions) = Page(top = Space.m) {
     TopBar(stringResource(R.string.toy_setup), actions.back.takeUnless { setup })
     Gap(Space.l)
-    // Android cannot tell whether the toy is added or picked for always-on, so its button stays.
-    Step(stringResource(R.string.glyph_toys), null, stringResource(R.string.glyph_toys_sub)) {
-        Out(stringResource(R.string.open_glyph_toys), actions.openToys)
+    when (state.device) {
+        // Android cannot tell whether the toy is added or picked for always-on, so its button stays.
+        Device.PHONE_3 -> {
+            Step(stringResource(R.string.glyph_toys), null, stringResource(R.string.glyph_toys_sub)) {
+                Out(stringResource(R.string.open_glyph_toys), actions.openToys)
+            }
+            StepDivider()
+            Background(state, actions)
+        }
+        Device.PHONE_4A_PRO -> {
+            Background(state, actions)
+            StepDivider()
+            AlwaysOn(actions)
+        }
     }
+    if (setup) End { Cta(stringResource(R.string.done), actions.done) }
+}
+
+@Composable
+private fun StepDivider() {
     Gap(Space.l)
     Divider()
     Gap(Space.l)
+}
+
+@Composable
+private fun Background(state: AppState, actions: Actions) {
     val on = state.batteryUnrestricted
     Step(
         stringResource(R.string.background_updates),
@@ -263,7 +288,25 @@ fun TurnOnScreen(state: AppState, setup: Boolean, actions: Actions) = Page(top =
     ) {
         if (!on) Out(stringResource(R.string.open_battery_settings), actions.openBatterySettings)
     }
-    if (setup) End { Cta(stringResource(R.string.done), actions.done) }
+}
+
+/** The Phone (4a) Pro has no Glyph Toys screen to open, only the way there through Android's settings. */
+@Composable
+private fun AlwaysOn(actions: Actions) {
+    Text(stringResource(R.string.always_on_toy), style = Type.body)
+    Gap(Space.xs)
+    Text(stringResource(R.string.in_settings), style = Type.body.copy(color = Palette.muted))
+    Gap(Space.m)
+    val path = listOf(R.string.glyph_interface, R.string.flip_to_glyph, R.string.always_on_toy, R.string.toy_name)
+    path.forEachIndexed { i, name ->
+        // TalkBack reads a number with its step.
+        Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}.padding(vertical = Space.xs)) {
+            Text("${i + 1}", Modifier.widthIn(min = 28.dp), style = Type.body.copy(color = Palette.muted))
+            Text(stringResource(name), Modifier.weight(1f), style = Type.body)
+        }
+    }
+    Gap(Space.m)
+    Out(stringResource(R.string.open_settings), actions.openSettings)
 }
 
 /** One thing to set up: its name and state, what to do there, and the way there. */
